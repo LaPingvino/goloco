@@ -218,12 +218,11 @@ func (s *State) constructTrack(c *Cmd, objID uint8) (int32, bool) {
 		return 0, false
 	}
 	c.Pos = &[3]int32{a.X + 16, a.Y + 16, a.Z}
-	cost, ok := s.DoCommandFor(c, CmdApply, ExpenditureConstruction, func(f uint8) (int32, bool) {
-		return s.CreateTrack(c, f, a)
-	})
-	if !ok {
+	r := s.DoCommand(c, BuildTrack{a}, CmdApply)
+	if !r.OK {
 		return 0, false
 	}
+	cost := r.Cost
 	s.Cons.Cost = cost
 	s.advance(TrackCoordinates[int(a.TrackID)<<3|int(a.Rotation)])
 	return cost, true
@@ -251,9 +250,8 @@ func (s *State) constructRoad(c *Cmd, objID *uint8) (int32, bool) {
 	}
 	c.Pos = &[3]int32{a.X + 16, a.Y + 16, a.Z}
 	place := func() (int32, bool) {
-		return s.DoCommandFor(c, CmdApply, ExpenditureConstruction, func(f uint8) (int32, bool) {
-			return s.CreateRoad(c, f, a)
-		})
+		r := s.DoCommand(c, BuildRoad{a}, CmdApply)
+		return r.Cost, r.OK
 	}
 	cost, ok := place()
 	if !ok {
@@ -327,7 +325,7 @@ func (s *State) retreat(tc TrackCoord) {
 // removed: a piece went. refused: the command said no (c.ErrorText); both
 // false: nothing behind the position (as upstream, nothing happens — the
 // ghost comes back with the next update).
-func (s *State) ConstructionRemoveTrack(c *Cmd, objID uint8, g1 G1Raw) (removed, refused bool) {
+func (s *State) ConstructionRemoveTrack(c *Cmd, objID uint8) (removed, refused bool) {
 	s.Cons.Cost, s.Cons.ghostFlags = 0, 0
 	s.RemoveConstructionGhosts(c)
 	cs := &s.Cons
@@ -366,9 +364,7 @@ func (s *State) ConstructionRemoveTrack(c *Cmd, objID uint8, g1 G1Raw) (removed,
 	}
 	a.Z += int32(piece[i].Z)
 	a.Index = piece[i].Index
-	if _, ok := s.DoCommandFor(c, CmdApply, ExpenditureConstruction, func(f uint8) (int32, bool) {
-		return s.RemoveTrack(c, f, a, g1)
-	}); !ok {
+	if !s.DoCommand(c, RemoveTrack{a}, CmdApply).OK {
 		return false, true
 	}
 	s.retreat(unk)
@@ -385,7 +381,7 @@ const roadObjectUnk02 = 1 << 2
 // straight one first; only that first one unless the road object has
 // unk_02; each taken up by the removeRoad game command — a refusal stops
 // there, the position unmoved — and the state moves back over the last.
-func (s *State) ConstructionRemoveRoad(c *Cmd, objID uint8, g1 G1Raw) (removed, refused bool) {
+func (s *State) ConstructionRemoveRoad(c *Cmd, objID uint8) (removed, refused bool) {
 	s.Cons.Cost, s.Cons.ghostFlags = 0, 0
 	s.RemoveConstructionGhosts(c)
 	cs := &s.Cons
@@ -420,9 +416,7 @@ func (s *State) ConstructionRemoveRoad(c *Cmd, objID uint8, g1 G1Raw) (removed, 
 		}
 		a.Z += int32(piece[i].Z)
 		a.Index = piece[i].Index
-		if _, ok := s.DoCommandFor(c, CmdApply, ExpenditureConstruction, func(f uint8) (int32, bool) {
-			return s.RemoveRoad(c, f, a, g1)
-		}); !ok {
+		if !s.DoCommand(c, RemoveRoad{a}, CmdApply).OK {
 			return false, true
 		}
 	}

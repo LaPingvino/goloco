@@ -901,12 +901,12 @@ func (g *Game) consRemove() {
 	if g.r.ObjMgr == nil {
 		return
 	}
-	c, g1 := g.stationCmd()
+	c := g.playerCmd()
 	var refused bool
 	if g.consIsRoad() {
-		_, refused = g.w.ConstructionRemoveRoad(c, uint8(g.buildObjID), g1)
+		_, refused = g.w.ConstructionRemoveRoad(c, uint8(g.buildObjID))
 	} else {
-		_, refused = g.w.ConstructionRemoveTrack(c, uint8(g.buildObjID), g1)
+		_, refused = g.w.ConstructionRemoveTrack(c, uint8(g.buildObjID))
 	}
 	if refused {
 		g.openTrackBuildError(c)

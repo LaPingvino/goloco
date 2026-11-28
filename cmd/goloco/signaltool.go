@@ -98,9 +98,7 @@ func (g *Game) signalToolUp(sx, sy int) {
 	}
 	c := g.playerCmd()
 	g.unpauseForCommand(sim.CmdApply)
-	if _, ok := g.w.Map.DoCommandFor(c, sim.CmdApply, sim.ExpenditureConstruction, func(f uint8) (int32, bool) {
-		return g.w.CreateSignalsAuto(c, f, a)
-	}); !ok {
+	if !g.w.DoCommand(c, sim.BuildSignals{SignalsPlacementAuto: a}, sim.CmdApply).OK {
 		g.openCmdError(i18n.Label(title), c)
 		return
 	}

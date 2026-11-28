@@ -642,10 +642,7 @@ func (g *Game) terraformToolDown(x, y int) {
 		g.unpauseForCommand(sim.CmdApply)
 		switch t.cluster {
 		case 0:
-			if _, ok := g.w.Map.DoCommandFor(c, sim.CmdApply, sim.ExpenditureConstruction, func(f uint8) (int32, bool) {
-				cost, _, ok := g.w.Map.CreateTreeCmd(c, f, a)
-				return cost, ok
-			}); !ok {
+			if !g.w.DoCommand(c, sim.BuildTree{TreePlacement: a}, sim.CmdApply).OK {
 				g.openCmdError(i18n.Label(i18n.CantPlantThisHere), c)
 			} else {
 				g.playCommandSound(audio.SoundConstruct, c)
@@ -671,9 +668,7 @@ func (g *Game) terraformToolDown(x, y int) {
 		}
 		c := g.playerCmd()
 		g.unpauseForCommand(sim.CmdApply)
-		if _, ok := g.w.Map.DoCommandFor(c, sim.CmdApply, sim.ExpenditureConstruction, func(f uint8) (int32, bool) {
-			return g.w.Map.CreateWall(c, f, a)
-		}); !ok {
+		if !g.w.DoCommand(c, sim.BuildWall{WallPlacement: a}, sim.CmdApply).OK {
 			g.openCmdError(i18n.Label(i18n.ErrorCantBuildThisHere), c)
 		} else { // BuildWalls onToolDown (0x004BC232): the construct sound at the command's position
 			g.playCommandSound(audio.SoundConstruct, c)
@@ -744,14 +739,14 @@ func (g *Game) terraformToolUp() {
 // terraformCommand runs a terraform command of the selection as the player
 // (doCommand): with CmdApply a refusal opens the error window under the
 // title set before it (setErrorTitle).
-func (g *Game) terraformCommand(flags uint8, title int, run func(c *sim.Cmd, f uint8) (int32, bool)) (int32, bool) {
+func (g *Game) terraformCommand(flags uint8, title int, cmd sim.Command) (int32, bool) {
 	c := g.playerCmd()
 	g.unpauseForCommand(flags)
-	cost, ok := g.w.Map.DoCommandFor(c, flags, sim.ExpenditureConstruction, func(f uint8) (int32, bool) { return run(c, f) })
-	if !ok && flags&sim.CmdApply != 0 {
+	r := g.w.DoCommand(c, cmd, flags)
+	if !r.OK && flags&sim.CmdApply != 0 {
 		g.openCmdError(i18n.Label(title), c)
 	}
-	return cost, ok
+	return r.Cost, r.OK
 }
 
 // unpauseForCommand is doCommandForReal's start for a command that unpauses
@@ -781,18 +776,18 @@ func (g *Game) adjustLand(flags uint8, adjustment int16) (int32, bool) {
 	if adjustment < 0 {
 		title = i18n.ErrorCantLowerLandHere
 	}
-	m := &g.w.Map
-	return g.terraformCommand(flags, title, func(c *sim.Cmd, f uint8) (int32, bool) {
-		if g.tf.mountain {
-			return m.LowerRaiseLandMountain(c, f, sim.MountainArgs{CX: cx, CY: cy, AX: int32(a[0]) * 32, AY: int32(a[1]) * 32,
-				BX: int32(a[2]) * 32, BY: int32(a[3]) * 32, Adjustment: adjustment})
-		}
-		args := sim.LandArgs{CX: cx, CY: cy, AX: a[0], AY: a[1], BX: a[2], BY: a[3], Corner: corner}
-		if adjustment > 0 {
-			return m.RaiseLand(c, f, args)
-		}
-		return m.LowerLand(c, f, args)
-	})
+	var cmd sim.Command
+	args := sim.LandArgs{CX: cx, CY: cy, AX: a[0], AY: a[1], BX: a[2], BY: a[3], Corner: corner}
+	switch {
+	case g.tf.mountain:
+		cmd = sim.AdjustMountain{MountainArgs: sim.MountainArgs{CX: cx, CY: cy, AX: int32(a[0]) * 32, AY: int32(a[1]) * 32,
+			BX: int32(a[2]) * 32, BY: int32(a[3]) * 32, Adjustment: adjustment}}
+	case adjustment > 0:
+		cmd = sim.RaiseLand{LandArgs: args}
+	default:
+		cmd = sim.LowerLand{LandArgs: args}
+	}
+	return g.terraformCommand(flags, title, cmd)
 }
 
 // removeConstructionGhosts is sub_4A69DD: with a construction window open,
@@ -810,9 +805,7 @@ func (g *Game) raiseWater(flags uint8) (int32, bool) {
 		g.removeConstructionGhosts()
 	}
 	a, _, _, _ := g.selectionArgs()
-	return g.terraformCommand(flags, i18n.ErrorCantRaiseWaterHere, func(c *sim.Cmd, f uint8) (int32, bool) {
-		return g.w.Map.RaiseWater(c, f, a[0], a[1], a[2], a[3])
-	})
+	return g.terraformCommand(flags, i18n.ErrorCantRaiseWaterHere, sim.RaiseWater{TileArea: tileArea(a)})
 }
 
 func (g *Game) lowerWater(flags uint8) (int32, bool) {
@@ -820,17 +813,13 @@ func (g *Game) lowerWater(flags uint8) (int32, bool) {
 		g.removeConstructionGhosts()
 	}
 	a, _, _, _ := g.selectionArgs()
-	return g.terraformCommand(flags, i18n.ErrorCantRaiseWaterHere, func(c *sim.Cmd, f uint8) (int32, bool) {
-		return g.w.Map.LowerWater(c, f, a[0], a[1], a[2], a[3])
-	})
+	return g.terraformCommand(flags, i18n.ErrorCantRaiseWaterHere, sim.LowerWater{TileArea: tileArea(a)})
 }
 
 // clearLand is ClearArea's clearLand: the clearLand command on the selection.
 func (g *Game) clearLand(flags uint8) (int32, bool) {
 	a, cx, cy, _ := g.selectionArgs()
-	return g.terraformCommand(flags, i18n.ErrorCantClearEntireArea, func(c *sim.Cmd, f uint8) (int32, bool) {
-		return g.w.Map.ClearLand(c, f, cx, cy, a[0], a[1], a[2], a[3])
-	})
+	return g.terraformCommand(flags, i18n.ErrorCantClearEntireArea, sim.ClearLand{CX: cx, CY: cy, TileArea: tileArea(a)})
 }
 
 func (g *Game) clearLandApply() {
@@ -847,10 +836,11 @@ func (g *Game) paintLand() {
 		return
 	}
 	a, _, _, _ := g.selectionArgs()
-	g.terraformCommand(sim.CmdApply, i18n.ErrorCantChangeLandType, func(c *sim.Cmd, f uint8) (int32, bool) {
-		return g.w.Map.ChangeLandMaterial(c, f, a[0], a[1], a[2], a[3], t.lastLand)
-	})
+	g.terraformCommand(sim.CmdApply, i18n.ErrorCantChangeLandType, sim.ChangeLandMaterial{TileArea: tileArea(a), LandType: t.lastLand})
 }
+
+// tileArea is a selection's tiles (selectionArgs) as a command's area.
+func tileArea(a [4]int) sim.TileArea { return sim.TileArea{AX: a[0], AY: a[1], BX: a[2], BY: a[3]} }
 
 const ghostFlags = sim.CmdApply | sim.CmdNoErrorWindow | sim.CmdNoPayment | sim.CmdGhost
 
@@ -875,10 +865,8 @@ func (g *Game) removeTreeGhost() {
 	}
 	t.ghostTree = false
 	c := g.playerCmd()
-	g.w.Map.DoCommandFor(c, ghostFlags, sim.ExpenditureConstruction, func(f uint8) (int32, bool) {
-		return g.w.Map.RemoveTree(c, f, sim.TreeRemoval{X: t.ghostX, Y: t.ghostY, Z: int32(t.ghostBaseZ) * 4, Type: t.ghostType,
-			Quadrant: t.ghostQuadrant, Rotation: t.ghostRotation})
-	})
+	g.w.DoCommand(c, sim.RemoveTree{TreeRemoval: sim.TreeRemoval{X: t.ghostX, Y: t.ghostY, Z: int32(t.ghostBaseZ) * 4, Type: t.ghostType,
+		Quadrant: t.ghostQuadrant, Rotation: t.ghostRotation}}, ghostFlags)
 }
 
 // placeTreeGhost is 0x004BD237: the ghost placed, remembered for its
@@ -887,17 +875,12 @@ func (g *Game) placeTreeGhost(a sim.TreePlacement) (int32, bool) {
 	t := &g.tf
 	g.removeTreeGhost()
 	c := g.playerCmd()
-	var baseZ uint8
-	cost, ok := g.w.Map.DoCommandFor(c, ghostFlags, sim.ExpenditureConstruction, func(f uint8) (int32, bool) {
-		cost, z, ok := g.w.Map.CreateTreeCmd(c, f, a)
-		baseZ = z
-		return cost, ok
-	})
-	if ok {
+	r := g.w.DoCommand(c, sim.BuildTree{TreePlacement: a}, ghostFlags)
+	if r.OK {
 		t.ghostTree, t.ghostX, t.ghostY, t.ghostRotation, t.ghostQuadrant, t.ghostType, t.ghostBaseZ, t.ghostImmediate =
-			true, a.X, a.Y, a.Rotation, a.Quadrant, a.Type, baseZ, a.BuildImmediately
+			true, a.X, a.Y, a.Rotation, a.Quadrant, a.Type, r.BaseZ, a.BuildImmediately
 	}
-	return cost, ok
+	return r.Cost, r.OK
 }
 
 // wallPlacementAt is getWallPlacementArgsFromCursor (0x004BD48E): the tile
@@ -919,9 +902,7 @@ func (g *Game) removeWallGhost() {
 	}
 	t.ghostWall = false
 	c := g.playerCmd()
-	g.w.Map.DoCommandFor(c, ghostFlags, sim.ExpenditureConstruction, func(f uint8) (int32, bool) {
-		return g.w.Map.RemoveWall(c, f, t.ghostX, t.ghostY, int32(t.ghostBaseZ)*4, t.ghostRotation)
-	})
+	g.w.DoCommand(c, sim.RemoveWall{X: t.ghostX, Y: t.ghostY, Z: int32(t.ghostBaseZ) * 4, Rotation: t.ghostRotation}, ghostFlags)
 }
 
 // placeWallGhost is 0x004BD4C8.
@@ -929,10 +910,8 @@ func (g *Game) placeWallGhost(a sim.WallPlacement) {
 	t := &g.tf
 	g.removeWallGhost()
 	c := g.playerCmd()
-	if _, ok := g.w.Map.DoCommandFor(c, ghostFlags, sim.ExpenditureConstruction, func(f uint8) (int32, bool) {
-		return g.w.Map.CreateWall(c, f, a)
-	}); ok {
-		t.ghostWall, t.ghostX, t.ghostY, t.ghostRotation, t.ghostType, t.ghostBaseZ = true, a.X, a.Y, a.Rotation, a.Type, g.w.Map.LastPlacedWallBaseZ
+	if r := g.w.DoCommand(c, sim.BuildWall{WallPlacement: a}, ghostFlags); r.OK {
+		t.ghostWall, t.ghostX, t.ghostY, t.ghostRotation, t.ghostType, t.ghostBaseZ = true, a.X, a.Y, a.Rotation, a.Type, r.BaseZ
 	}
 }
 

@@ -197,7 +197,7 @@ func (g *Game) changeLoan(company, dir, step int) {
 		newLoan, title = max(bound(int64(cur)-int64(step)*1000), 0), i18n.CantPayBackLoan
 	}
 	c := &sim.Cmd{Company: uint8(company), Objects: g.r.ObjMgr}
-	if _, ok := m.DoCommandFor(c, sim.CmdApply, sim.ExpenditureLoanInterest, func(f uint8) (int32, bool) { return m.ChangeLoan(c, f, newLoan) }); !ok {
+	if !m.DoCommand(c, sim.ChangeLoan{To: newLoan}, sim.CmdApply).OK {
 		g.openCmdError(i18n.Label(title), c)
 	}
 }
@@ -316,7 +316,7 @@ func (g *Game) companyDetails(company int) ui.CompanyDetails {
 func (g *Game) changeCompanyColour(company int, a sim.ColourSchemeChange) {
 	m := &g.w.Map
 	c := &sim.Cmd{Company: uint8(company), Objects: g.r.ObjMgr}
-	if _, ok := m.DoCommandFor(c, sim.CmdApply, sim.ExpenditureMiscellaneous, func(f uint8) (int32, bool) { return m.ChangeCompanyColourScheme(c, f, a, g.r.ObjMgr) }); !ok {
+	if !m.DoCommand(c, sim.ChangeCompanyColour{ColourSchemeChange: a}, sim.CmdApply).OK {
 		g.openCmdError(i18n.Label(i18n.ErrorCantChangeColourScheme), c)
 	}
 }
@@ -382,7 +382,7 @@ func (g *Game) renameCompany(company int, titleColour, colour uint8) {
 				return
 			}
 			c := &sim.Cmd{Company: uint8(company), Objects: g.r.ObjMgr}
-			if _, ok := m.DoCommandFor(c, sim.CmdApply, sim.ExpenditureMiscellaneous, func(f uint8) (int32, bool) { return m.RenameCompany(c, f, company, text) }); !ok {
+			if !m.DoCommand(c, sim.RenameCompany{Company: company, Name: text}, sim.CmdApply).OK {
 				g.openCmdError(i18n.Label(i18n.CannotRenameThisCompany), c)
 				return
 			}
@@ -459,9 +459,7 @@ func (g *Game) renameOwner(company int, titleColour, colour uint8) {
 				return
 			}
 			c := &sim.Cmd{Company: uint8(company), Objects: g.r.ObjMgr}
-			if _, ok := m.DoCommandFor(c, sim.CmdApply, sim.ExpenditureMiscellaneous, func(f uint8) (int32, bool) {
-				return m.RenameCompanyOwner(c, f, company, text, g.r.ObjMgr)
-			}); !ok {
+			if !m.DoCommand(c, sim.RenameCompanyOwner{Company: company, Name: text}, sim.CmdApply).OK {
 				g.openCmdError(i18n.Label(i18n.CannotChangeOwnerName), c)
 			}
 		})

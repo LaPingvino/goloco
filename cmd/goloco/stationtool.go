@@ -147,8 +147,8 @@ func (g *Game) stationToolUp(sx, sy int) {
 		g.openError("", i18n.Label(i18n.WrongTypeOfTrackRoad))
 		return
 	}
-	c, g1 := g.stationCmd()
-	if _, ok := g.w.Map.DoCommandFor(c, sim.CmdApply, sim.ExpenditureConstruction, func(f uint8) (int32, bool) { return g.w.Map.CreateTrainStation(c, f, a, g1) }); !ok { // GameCommands::doCommand: checked, then charged
+	c := g.playerCmd()
+	if !g.w.DoCommand(c, sim.BuildTrainStation{TrainStationPlacement: a}, sim.CmdApply).OK { // GameCommands::doCommand: checked, then charged
 		g.openCmdError(title, c)
 		return
 	}
@@ -217,8 +217,8 @@ func (g *Game) roadStationToolUp(sx, sy int) {
 	if typ >= 0 && typ < len(om.RoadStationObjects) && om.RoadStationObjects[typ] != nil {
 		title = ui.FormatErrorArgs(i18n.Label(i18n.CantBuildPop3String), om.RoadStationObjects[typ].Name)
 	}
-	c, g1 := g.stationCmd()
-	if _, ok := g.w.Map.DoCommandFor(c, sim.CmdApply, sim.ExpenditureConstruction, func(f uint8) (int32, bool) { return g.w.Map.CreateRoadStation(c, f, a, g1) }); !ok { // GameCommands::doCommand: checked, then charged
+	c := g.playerCmd()
+	if !g.w.DoCommand(c, sim.BuildRoadStation{RoadStationPlacement: a}, sim.CmdApply).OK { // GameCommands::doCommand: checked, then charged
 		g.openError(title, "")
 		return
 	}
@@ -319,8 +319,8 @@ func (g *Game) dockToolUp(sx, sy int) {
 	if typ >= 0 && typ < len(om.DockObjects) && om.DockObjects[typ] != nil {
 		title = ui.FormatErrorArgs(i18n.Label(i18n.CantBuildPop3String), om.DockObjects[typ].Name)
 	}
-	c, g1 := g.stationCmd()
-	if _, ok := g.w.Map.DoCommandFor(c, sim.CmdApply, sim.ExpenditureConstruction, func(f uint8) (int32, bool) { return g.w.Map.CreatePort(c, f, a, g1) }); !ok { // GameCommands::doCommand: checked, then charged
+	c := g.playerCmd()
+	if !g.w.DoCommand(c, sim.BuildPort{PortPlacement: a}, sim.CmdApply).OK { // GameCommands::doCommand: checked, then charged
 		g.openError(title, "")
 	}
 }
@@ -395,8 +395,8 @@ func (g *Game) airportToolUp(sx, sy int) {
 	if typ >= 0 && typ < len(om.AirportObjects) && om.AirportObjects[typ] != nil {
 		title = ui.FormatErrorArgs(i18n.Label(i18n.CantBuildPop3String), om.AirportObjects[typ].Name)
 	}
-	c, g1 := g.stationCmd()
-	if _, ok := g.w.Map.DoCommandFor(c, sim.CmdApply, sim.ExpenditureConstruction, func(f uint8) (int32, bool) { return g.w.Map.CreateAirport(c, f, a, g1) }); !ok { // GameCommands::doCommand: checked, then charged
+	c := g.playerCmd()
+	if !g.w.DoCommand(c, sim.BuildAirport{AirportPlacement: a}, sim.CmdApply).OK { // GameCommands::doCommand: checked, then charged
 		g.openError(title, "")
 	}
 }

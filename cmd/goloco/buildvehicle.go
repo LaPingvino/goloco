@@ -198,15 +198,16 @@ func (g *Game) buyVehicle(tab int, id, target uint16) {
 	}
 	m := &g.w.Map
 	c := g.playerCmd()
-	var head uint16
-	cost, ok := m.DoCommandFor(c, sim.CmdApply, sim.ExpenditureVehiclePurchases, func(flags uint8) (int32, bool) {
-		if target != sim.EntityIDNull { // gcArgs.vehicleId = _buildTargetVehicle: a car added to it
-			head = target
-			return m.AddCarToVehicle(c, flags, id, target, false)
-		}
-		return m.CreateVehicle(c, flags, id, false, &head)
-	})
-	if !ok {
+	var cmd sim.Command = sim.BuyVehicle{Object: id}
+	if target != sim.EntityIDNull { // gcArgs.vehicleId = _buildTargetVehicle: a car added to it
+		cmd = sim.AddCar{Head: target, Object: id}
+	}
+	r := m.DoCommand(c, cmd, sim.CmdApply)
+	head, cost := r.Vehicle, r.Cost
+	if target != sim.EntityIDNull {
+		head = target
+	}
+	if !r.OK {
 		log.Printf("[Game] can't build vehicle %d", id)
 		g.openCmdError(g.buildErrorTitle(id, target), c)
 		return
@@ -231,13 +232,12 @@ func (g *Game) cloneVehicle(headID uint16) {
 	}
 	m := &g.w.Map
 	c := g.playerCmd()
-	var head uint16
-	if _, ok := m.DoCommandFor(c, sim.CmdApply, sim.ExpenditureVehiclePurchases, func(flags uint8) (int32, bool) {
-		return m.CloneVehicle(c, flags, headID, &head)
-	}); !ok {
+	r := m.DoCommand(c, sim.CloneVehicle{Head: headID}, sim.CmdApply)
+	if !r.OK {
 		g.openCmdError(i18n.Label(i18n.CantCloneVehicle), c)
 		return
 	}
+	head := r.Vehicle
 	if head != sim.EntityIDNull {
 		g.openVehicleDetails(head)
 	}

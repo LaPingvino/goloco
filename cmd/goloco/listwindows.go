@@ -528,10 +528,7 @@ func (g *Game) renameTown(id int, win *ui.ViewWindow) {
 		infos[id].Name, 31, tc, wc, true, func(text string) {
 			m := &g.w.Map
 			c := g.playerCmd()
-			g1, _ := g.r.ObjMgr.G1File.(sim.G1Raw)
-			if _, ok := m.DoCommandFor(c, sim.CmdApply, sim.ExpenditureMiscellaneous, func(f uint8) (int32, bool) {
-				return m.RenameTown(c, f, id, text, g1)
-			}); !ok {
+			if !m.DoCommand(c, sim.RenameTown{Town: id, Name: text}, sim.CmdApply).OK {
 				g.openCmdError(i18n.Label(i18n.ErrorCantRenameTown), c)
 				return
 			}
@@ -563,9 +560,7 @@ func (g *Game) renameIndustry(idx int, win *ui.ViewWindow) {
 	ui.OpenTextInput(&g.wins, win.WinType, win.Number, i18n.Str(i18n.TitleIndustryName), ui.FillArgs(i18n.Str(i18n.PromptEnterNewIndustryName), town),
 		name, 31, tc, wc, true, func(text string) {
 			c := g.playerCmd()
-			if _, ok := m.DoCommandFor(c, sim.CmdApply, sim.ExpenditureMiscellaneous, func(f uint8) (int32, bool) {
-				return m.RenameIndustry(c, f, idx, text, g.r.ObjMgr)
-			}); !ok {
+			if !m.DoCommand(c, sim.RenameIndustry{Industry: idx, Name: text}, sim.CmdApply).OK {
 				g.openCmdError(i18n.Label(i18n.ErrorCantRenameIndustry), c)
 				return
 			}

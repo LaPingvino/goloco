@@ -90,9 +90,8 @@ func (s *State) RemoveRoadGhost(c *Cmd) {
 // too and the next update places the ghost with the new bridge.
 func (s *State) placeTrackGhost(c *Cmd, a TrackPlacement) (int32, bool) {
 	s.RemoveTrackGhost(c)
-	cost, ok := s.DoCommandFor(c, CmdApply|CmdPreventBuildingClearing|CmdNoErrorWindow|CmdNoPayment|CmdGhost, ExpenditureConstruction, func(f uint8) (int32, bool) {
-		return s.CreateTrack(c, f, a)
-	})
+	r := s.DoCommand(c, BuildTrack{a}, CmdApply|CmdPreventBuildingClearing|CmdNoErrorWindow|CmdNoPayment|CmdGhost)
+	cost, ok := r.Cost, r.OK
 	s.Cons.Cost = 0
 	if !ok && s.retryBridge(c, TrackMiscFlags[a.TrackID]) {
 		return s.placeTrackGhost(c, a)
@@ -148,9 +147,8 @@ func (s *State) ghostVisibility(c *Cmd) {
 // createRoad.
 func (s *State) placeRoadGhost(c *Cmd, a RoadPlacement) (int32, bool) {
 	s.RemoveRoadGhost(c)
-	cost, ok := s.DoCommandFor(c, CmdApply|CmdPreventBuildingClearing|CmdNoErrorWindow|CmdNoPayment|CmdGhost, ExpenditureConstruction, func(f uint8) (int32, bool) {
-		return s.CreateRoad(c, f, a)
-	})
+	r := s.DoCommand(c, BuildRoad{a}, CmdApply|CmdPreventBuildingClearing|CmdNoErrorWindow|CmdNoPayment|CmdGhost)
+	cost, ok := r.Cost, r.OK
 	s.Cons.Cost = 0
 	if !ok && s.retryBridge(c, RoadMiscFlags[a.RoadID]) {
 		return s.placeRoadGhost(c, a)

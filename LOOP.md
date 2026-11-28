@@ -263,9 +263,24 @@ verify it, commit, update this file (queue + one tick-log line), stop. Don't sta
 >    GOLOCO_LOCKSTEP_LONG=1 for 100,000 ticks). Fixed on the way: an industry freed in play wrote its empty slot from
 >    the loaded file's bytes (now Map.freedIndustries: its last record, as OpenLoco keeps it).
 >    Next, in order:
->    a. The UI's commands as Command kinds: every DoCommandFor closure in cmd/goloco (construction window, station /
->       signal / terraform / industry tools, vehicle windows, company and finance windows, rightclick demolish) gets
->       a kind, so a player's action can be sent. Then the local game issues them too (one path, single player or not).
+>    a. The UI's commands as Command kinds. DONE 2026-11-28 for every DoCommandFor closure in cmd/goloco and the
+>       construction window's build / remove (pkg/sim playercmds.go: 39 new kinds, 51 in all; Map.DoCommand is
+>       GameCommands::doCommand's top level with the window's Cmd, RunCommand / the AI doCommandForReal; OnCommand
+>       sees every applied non-ghost command, refused or not, as upstream queues them). Ghost commands that went
+>       through DoCommandFor use the kinds too, with CmdGhost (local, never recorded: GameCommands.cpp 276).
+>       TestCommandKindsRoundTrip (every kind, every field set, DeepEqual), TestUICommandsReplay (14 window
+>       commands on the title save: the old closures, Map.DoCommand and a peer replaying the recording off the wire
+>       end on one hash). LEFT, still direct calls outside a kind (wrapping them adds the query / funding pass
+>       DoCommandFor does, a behaviour change to port per command): vehicle_pickup.go (pickup / place rail, water,
+>       air, their ghosts, the start after placing), vehicle.go's running mode (287), refit (538), rename (570);
+>       PlaceTreeClusterFor (the tree tool's clusters); stationtool.go's station ghosts; the construction
+>       window's signal ghost (PlaceSignalGhost / RemoveSignalGhost) and track / road ghost removal; blueprints
+>       (pkg/sim blueprint.go, closures of several commands); the shunt cheat and the diag tools (diag_vehicle.go,
+>       diag_map.go). Also: commands set their own position (setPosition) except where goloco's command
+>       function doesn't yet — a peer's money effect needs it (BuildIndustry now does it, CreateIndustry.cpp 422);
+>       unpauseForCommand stays in the UI (doCommandForReal's commandRequiresUnpausingGame: item (b)/(c));
+>       results the UI reads at once (a bought head, a clone, an industry ghost id) come back only locally —
+>       the relay (c) must hand them back when the stamped command runs.
 >    b. The view out of the sim (MULTIPLAYER.md §5): ControllingCompany's branches (money effects, PostMessage
 >       audiences, news), Rng2 / waves out of the shared state and the hash, UpdateEffects' CurrentRotation.
 >    c. The relay: a small Go WebSocket relay (coder/websocket) on the VPS; authority = a peer; heartbeat with the tick
@@ -2731,3 +2746,13 @@ annotate the windows already ported, then put the real figure in docs/STATUS.md.
   load without createAllMapAnimations (the game's load re-adds ended industry animations, in OpenLoco too); an
   industry freed in play wrote its empty slot from the loaded file's bytes (Map.freedIndustries). Queue item 8
   lists what is next (UI commands, view out of the sim, relay, latent desyncs, vehiclesOnTile speed).
+- 2026-11-28 (Multiplayer (a): the UI's commands as kinds) — 39 new sim.Command kinds (pkg/sim playercmds.go;
+  51 on the wire): every DoCommandFor closure in cmd/goloco (construction / station / signal / terraform /
+  industry tools, vehicle windows, company and finance windows, right-click demolish) and the construction
+  window's build / remove now issue a kind through Map.DoCommand (GameCommands::doCommand's top level, the
+  window's own Cmd; synchronous while not connected, the relay's seam). RunCommand and the AI share
+  doCommandForReal; OnCommand skips ghosts. Single player unchanged but for two upstream fixes: createIndustry
+  sets its own position at the first tile's centre height (CreateIndustry.cpp 419-422; the UI used the corner's),
+  and the window path reports 0 for a refusal (the AI view keeps the price refused for want of cash).
+  TestCommandKindsRoundTrip, TestUICommandsReplay (14 commands, the old closures vs DoCommand vs a wire replay:
+  one hash). Unit 24 ok 0 FAIL, playthroughs 26/26. What stays outside a kind: item (a) LEFT.

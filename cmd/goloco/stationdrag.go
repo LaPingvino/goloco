@@ -87,11 +87,8 @@ func (g *Game) constructStationAt(x, y int32) bool {
 		return false
 	}
 	m := &g.w.Map
-	c, g1 := g.stationCmd()
-	do := func(f func(uint8) (int32, bool)) bool {
-		_, ok := m.DoCommandFor(c, sim.CmdApply, sim.ExpenditureConstruction, f)
-		return ok
-	}
+	c := g.playerCmd()
+	do := func(cmd sim.Command) bool { return m.DoCommand(c, cmd, sim.CmdApply).OK }
 	switch {
 	case g.buildMode == buildModeAirport:
 		list := om.AvailableAirports(int(g.w.CurrentYear))
@@ -99,7 +96,7 @@ func (g *Game) constructStationAt(x, y int32) bool {
 			return false
 		}
 		if a, ok := m.AirportPlacementAt(x, y, uint8(pickSlot(list, g.consStation)), g.airportRotation, om); ok {
-			return do(func(f uint8) (int32, bool) { return m.CreateAirport(c, f, a, g1) })
+			return do(sim.BuildAirport{AirportPlacement: a})
 		}
 	case g.buildMode == buildModeDock:
 		list := om.AvailableDocks(int(g.w.CurrentYear))
@@ -107,7 +104,7 @@ func (g *Game) constructStationAt(x, y int32) bool {
 			return false
 		}
 		if a, ok := m.DockPlacementAt(x, y, uint8(pickSlot(list, g.consStation)), om); ok {
-			return do(func(f uint8) (int32, bool) { return m.CreatePort(c, f, a, g1) })
+			return do(sim.BuildPort{PortPlacement: a})
 		}
 	case g.consIsRoad():
 		list := om.AvailableCompatibleStations(g.buildObjID, true, int(g.w.CurrentYear))
@@ -115,7 +112,7 @@ func (g *Game) constructStationAt(x, y int32) bool {
 			return false
 		}
 		if a, ok := g.w.RoadStationPlacementAtTile(x, y, uint8(pickSlot(list, g.consStation))); ok {
-			return do(func(f uint8) (int32, bool) { return m.CreateRoadStation(c, f, a, g1) })
+			return do(sim.BuildRoadStation{RoadStationPlacement: a})
 		}
 	default:
 		list := om.AvailableCompatibleStations(g.buildObjID, false, int(g.w.CurrentYear))
@@ -123,7 +120,7 @@ func (g *Game) constructStationAt(x, y int32) bool {
 			return false
 		}
 		if a, ok := g.w.TrainStationPlacementAtTile(x, y, uint8(pickSlot(list, g.consStation))); ok {
-			return do(func(f uint8) (int32, bool) { return m.CreateTrainStation(c, f, a, g1) })
+			return do(sim.BuildTrainStation{TrainStationPlacement: a})
 		}
 	}
 	return false

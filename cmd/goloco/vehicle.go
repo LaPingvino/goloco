@@ -580,10 +580,9 @@ func (g *Game) renameVehicle(headID uint16, titleColour, colour uint8) {
 func (g *Game) sellVehicle(headID uint16) {
 	m := &g.w.Map
 	c := g.playerCmd()
-	cost, ok := m.DoCommandFor(c, sim.CmdApply, sim.ExpenditureVehicleDisposals, func(flags uint8) (int32, bool) {
-		return m.VehicleSell(c, flags, headID)
-	})
-	if !ok {
+	r := m.DoCommand(c, sim.SellVehicle{Head: headID}, sim.CmdApply)
+	cost := r.Cost
+	if !r.OK {
 		log.Printf("[Game] can't sell vehicle %d", headID)
 		return
 	}
@@ -609,7 +608,7 @@ func (g *Game) dropCar(headID uint16, row, dest int) {
 	if dest == -2 {
 		title, msg, ok = i18n.ConfirmVehicleComponentSellCargoWarningTitle, i18n.ConfirmVehicleComponentSellCargoWarningMessage, i18n.ConfirmVehicleComponentSellCargoWarningConfirm
 		run = func() {
-			if _, done := m.DoCommandFor(c, sim.CmdApply, sim.ExpenditureVehicleDisposals, func(f uint8) (int32, bool) { return m.VehicleSell(c, f, src) }); !done {
+			if !m.DoCommand(c, sim.SellVehicle{Head: src}, sim.CmdApply).OK {
 				log.Printf("[Game] can't sell car %d", src)
 			}
 			g.openVehicleWindow(headID, 1)
@@ -621,7 +620,7 @@ func (g *Game) dropCar(headID uint16, row, dest int) {
 		}
 		title, msg, ok = i18n.ConfirmVehicleComponentMoveCargoWarningTitle, i18n.ConfirmVehicleComponentMoveCargoWarningMessage, i18n.ConfirmVehicleComponentMoveCargoWarningConfirm
 		run = func() {
-			if _, done := m.DoCommandFor(c, sim.CmdApply, 1, func(f uint8) (int32, bool) { return m.VehicleRearrange(c, f, src, dst) }); !done { // TrainRunningCosts
+			if !m.DoCommand(c, sim.RearrangeVehicle{Source: src, Dest: dst}, sim.CmdApply).OK {
 				log.Printf("[Game] can't move car %d", src)
 			}
 			g.openVehicleWindow(headID, 1)
@@ -640,9 +639,7 @@ func (g *Game) dropCar(headID uint16, row, dest int) {
 func (g *Game) passSignal(headID uint16) {
 	m := &g.w.Map
 	c := g.playerCmd()
-	if _, ok := m.DoCommandFor(c, sim.CmdApply, sim.ExpenditureTrainRunningCosts, func(f uint8) (int32, bool) {
-		return m.VehiclePassSignal(c, f, headID)
-	}); !ok {
+	if !m.DoCommand(c, sim.PassSignal{Head: headID}, sim.CmdApply).OK {
 		g.openCmdError(i18n.Label(i18n.CantPassSignalAtDanger), c)
 	}
 }
@@ -658,9 +655,7 @@ func (g *Game) changeDirection(headID uint16) {
 		return
 	}
 	c := g.playerCmd()
-	if _, ok := m.DoCommandFor(c, sim.CmdApply, sim.ExpenditureTrainRunningCosts, func(f uint8) (int32, bool) {
-		return m.VehicleReverse(c, f, headID)
-	}); !ok {
+	if !m.DoCommand(c, sim.ReverseVehicle{Head: headID}, sim.CmdApply).OK {
 		g.openCmdError(i18n.Label(i18n.CantReverseTrain), c)
 	}
 }
@@ -671,9 +666,7 @@ func (g *Game) changeDirection(headID uint16) {
 func (g *Game) speedControl(headID uint16, speed int8) {
 	m := &g.w.Map
 	c := g.playerCmd()
-	m.DoCommandFor(c, sim.CmdApply, sim.ExpenditureTrainRunningCosts, func(f uint8) (int32, bool) {
-		return m.VehicleSpeedControl(c, f, headID, speed)
-	})
+	m.DoCommand(c, sim.SpeedControl{Head: headID, Speed: speed}, sim.CmdApply)
 	if vw := g.vehicleWin(headID); vw != nil {
 		vw.ManualPower = speed
 	}

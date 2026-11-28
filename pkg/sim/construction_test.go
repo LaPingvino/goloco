@@ -70,7 +70,6 @@ func TestConstructionTrack(t *testing.T) {
 	if len(om.TrackObjects) == 0 || om.TrackObjects[0] == nil {
 		t.Skip("no track object")
 	}
-	g1, _ := om.G1File.(G1Raw)
 	c := &Cmd{Company: s.ControllingCompany, Objects: om}
 	consTestRun(t, s, 4, func(x, y int) bool {
 		tl := s.TileAt(x, y)
@@ -105,7 +104,7 @@ func TestConstructionTrack(t *testing.T) {
 		}
 		spent := s.Companies[c.Company].Cash
 		for i := range 3 {
-			if removed, refused := s.ConstructionRemoveTrack(c, 0, g1); !removed || refused {
+			if removed, refused := s.ConstructionRemoveTrack(c, 0); !removed || refused {
 				t.Fatalf("removing piece %d: removed %v refused %v error %d", 3-i, removed, refused, c.ErrorText)
 			}
 			if want := wx - 64 + int32(i)*32; s.Cons.X != want || s.Cons.Rotation != 0 || s.Cons.Hover {
@@ -133,7 +132,7 @@ func TestConstructionTrack(t *testing.T) {
 			if _, g := countTrack(tl); g != 1 || s.TrackGhost == nil {
 				t.Fatalf("the ghost where the first piece was: %d on the tile, %+v", g, s.TrackGhost)
 			}
-			if removed, refused := s.ConstructionRemoveTrack(c, 0, g1); removed || refused {
+			if removed, refused := s.ConstructionRemoveTrack(c, 0); removed || refused {
 				t.Fatalf("removing with nothing behind: removed %v refused %v", removed, refused)
 			}
 			if _, g := countTrack(tl); g != 0 || s.Cons.X != wx || s.Cons.Hover {
@@ -193,7 +192,6 @@ func TestConstructionRoad(t *testing.T) {
 		t.Skip("no road object")
 	}
 	o := uint8(obj)
-	g1, _ := om.G1File.(G1Raw)
 	c := &Cmd{Company: s.ControllingCompany, Objects: om}
 	consTestRun(t, s, 4, func(x, y int) bool {
 		tl := s.TileAt(x, y)
@@ -227,7 +225,7 @@ func TestConstructionRoad(t *testing.T) {
 			t.Fatalf("the ghost while building: %+v", s.RoadGhost)
 		}
 		for i := range 3 {
-			if removed, refused := s.ConstructionRemoveRoad(c, o, g1); !removed || refused {
+			if removed, refused := s.ConstructionRemoveRoad(c, o); !removed || refused {
 				t.Fatalf("removing piece %d: removed %v refused %v error %d", 3-i, removed, refused, c.ErrorText)
 			}
 		}
@@ -243,7 +241,7 @@ func TestConstructionRoad(t *testing.T) {
 		if _, g := countRoad(tl); g != 1 {
 			t.Fatalf("the ghost where the first piece was: %d", g)
 		}
-		if removed, refused := s.ConstructionRemoveRoad(c, o, g1); removed || refused {
+		if removed, refused := s.ConstructionRemoveRoad(c, o); removed || refused {
 			t.Fatalf("removing with nothing behind: removed %v refused %v", removed, refused)
 		}
 		s.ConstructionRotate90(c)
@@ -264,7 +262,6 @@ func TestConstructionDiagonal(t *testing.T) {
 	if len(om.TrackObjects) == 0 || om.TrackObjects[0] == nil {
 		t.Skip("no track object")
 	}
-	g1, _ := om.G1File.(G1Raw)
 	c := &Cmd{Company: s.ControllingCompany, Objects: om}
 	for y := 16; y < s.Height-16; y++ {
 		for x := 16; x < s.Width-16; x++ {
@@ -284,7 +281,7 @@ func TestConstructionDiagonal(t *testing.T) {
 			s.Cons.Piece = construct.Straight
 			if _, ok := s.ConstructTrack(c, 0); !ok {
 				// no room for the diagonal: take the curve up and look on
-				if removed, _ := s.ConstructionRemoveTrack(c, 0, g1); !removed {
+				if removed, _ := s.ConstructionRemoveTrack(c, 0); !removed {
 					t.Fatal("the curve doesn't come up")
 				}
 				continue
@@ -292,10 +289,10 @@ func TestConstructionDiagonal(t *testing.T) {
 			if s.Cons.Rotation != start.Rotation || (s.Cons.X == start.X && s.Cons.Y == start.Y) {
 				t.Fatalf("after the diagonal: %+v (from %+v)", s.Cons, start)
 			}
-			if removed, _ := s.ConstructionRemoveTrack(c, 0, g1); !removed || s.Cons.X != start.X || s.Cons.Y != start.Y || s.Cons.Z != start.Z || s.Cons.Rotation != start.Rotation {
+			if removed, _ := s.ConstructionRemoveTrack(c, 0); !removed || s.Cons.X != start.X || s.Cons.Y != start.Y || s.Cons.Z != start.Z || s.Cons.Rotation != start.Rotation {
 				t.Fatalf("the diagonal removed: %v, state %+v, want %+v", removed, s.Cons, start)
 			}
-			if removed, _ := s.ConstructionRemoveTrack(c, 0, g1); !removed || s.Cons.X != int32(x)*32 || s.Cons.Y != int32(y)*32 || s.Cons.Rotation != 0 {
+			if removed, _ := s.ConstructionRemoveTrack(c, 0); !removed || s.Cons.X != int32(x)*32 || s.Cons.Y != int32(y)*32 || s.Cons.Rotation != 0 {
 				t.Fatalf("the curve removed: %v, state %+v, want (%d, %d) rotation 0", removed, s.Cons, x*32, y*32)
 			}
 			return

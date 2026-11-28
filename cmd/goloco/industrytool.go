@@ -77,8 +77,7 @@ func (g *Game) removeIndustryGhost() {
 	}
 	t.ghost = false
 	c := g.playerCmd()
-	g.w.Map.DoCommandFor(c, sim.CmdApply|sim.CmdNoErrorWindow|sim.CmdNoPayment|sim.CmdGhost, sim.ExpenditureMiscellaneous,
-		func(f uint8) (int32, bool) { return g.w.Map.RemoveIndustry(c, f, t.ghostID) })
+	g.w.DoCommand(c, sim.RemoveIndustry{Industry: t.ghostID}, sim.CmdApply|sim.CmdNoErrorWindow|sim.CmdNoPayment|sim.CmdGhost)
 }
 
 // industryToolUpdate is onToolUpdate: no placement, no ghost; else a ghost
@@ -100,16 +99,10 @@ func (g *Game) industryToolUpdate(x, y int) {
 	}
 	g.removeIndustryGhost()
 	c := g.playerCmd()
-	var id uint8
-	cost, ok := g.w.Map.DoCommandFor(c, sim.CmdApply|sim.CmdNoErrorWindow|sim.CmdNoPayment|sim.CmdGhost, sim.ExpenditureMiscellaneous,
-		func(f uint8) (int32, bool) {
-			cost, gid, ok := g.w.Map.CreateIndustry(c, f, a)
-			id = gid
-			return cost, ok
-		})
-	t.cost, t.costOK = cost, ok
-	if ok { // placeIndustryGhost: lastPlacedIndustryId
-		t.ghost, t.ghostID, t.ghostX, t.ghostY, t.ghostType = true, id, a.X, a.Y, a.Type
+	r := g.w.DoCommand(c, sim.BuildIndustry{IndustryPlacement: a}, sim.CmdApply|sim.CmdNoErrorWindow|sim.CmdNoPayment|sim.CmdGhost)
+	t.cost, t.costOK = r.Cost, r.OK
+	if r.OK { // placeIndustryGhost: lastPlacedIndustryId
+		t.ghost, t.ghostID, t.ghostX, t.ghostY, t.ghostType = true, r.Industry, a.X, a.Y, a.Type
 	}
 }
 
@@ -119,13 +112,9 @@ func (g *Game) industryToolUpdate(x, y int) {
 func (g *Game) industryToolDown(x, y int) {
 	g.removeIndustryGhost()
 	if a, ok := g.industryPlacementAt(x, y); ok {
+		// the command sets its position (BuildIndustry)
 		c := g.playerCmd()
-		land, _ := g.w.Map.GetHeight(a.X, a.Y)
-		c.Pos = &[3]int32{a.X, a.Y, int32(land)} // setPosition
-		if _, ok := g.w.Map.DoCommandFor(c, sim.CmdApply, sim.ExpenditureMiscellaneous, func(f uint8) (int32, bool) {
-			cost, _, ok := g.w.Map.CreateIndustry(c, f, a)
-			return cost, ok
-		}); !ok { // setErrorTitle(error_cant_build_this_here)
+		if !g.w.DoCommand(c, sim.BuildIndustry{IndustryPlacement: a}, sim.CmdApply).OK { // setErrorTitle(error_cant_build_this_here)
 			g.openCmdError(i18n.Label(i18n.ErrorCantBuildThisHere), c)
 		} else {
 			g.playCommandSound(audio.SoundConstruct, c)

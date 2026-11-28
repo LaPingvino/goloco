@@ -141,7 +141,7 @@ func (g *Game) addNewOrder(headID uint16, order []byte) {
 	}
 	c := g.playerCmd()
 	before := h.SizeOfOrderTable
-	if _, ok := m.DoCommandFor(c, sim.CmdApply, 0, func(f uint8) (int32, bool) { return m.VehicleOrderInsert(c, f, headID, offset, order) }); !ok {
+	if !m.DoCommand(c, sim.InsertOrder{Head: headID, Offset: offset, Raw: order}, sim.CmdApply).OK {
 		g.openCmdError(i18n.Label(i18n.OrdersCantInsert), c)
 		return
 	}

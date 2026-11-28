@@ -258,10 +258,10 @@ func (g *Game) rightOverState() world.RightOverState {
 // (demolish: signals, stations, airports, docks, track and road extras; not
 // trees, buildings, walls or headquarters). Every one of them unpauses the
 // game and is booked as construction.
-func (g *Game) mapCommand(title string, demolish bool, run func(c *sim.Cmd, g1 sim.G1Raw, f uint8) (int32, bool)) bool {
-	c, g1 := g.stationCmd()
+func (g *Game) mapCommand(title string, demolish bool, cmd sim.Command) bool {
+	c := g.playerCmd()
 	g.unpauseForCommand(sim.CmdApply)
-	_, ok := g.w.Map.DoCommandFor(c, sim.CmdApply, sim.ExpenditureConstruction, func(f uint8) (int32, bool) { return run(c, g1, f) })
+	ok := g.w.DoCommand(c, cmd, sim.CmdApply).OK
 	if !ok {
 		g.openCmdError(title, c)
 	} else if demolish {
@@ -327,9 +327,7 @@ func (g *Game) handleRightReleased(x, y int) {
 			}
 			a := sim.TrackModsPlacement{X: item.X, Y: item.Y, Z: int32(t.BaseZ) * 4, Rotation: t.Rotation, TrackID: t.TrackID,
 				Index: t.SequenceIndex, Type: 1 << item.ModID, TrackObjectID: t.TrackObjectID, Section: g.consModSection}
-			g.mapCommand(ui.FormatErrorArgs(label(i18n.CantRemovePop3String), name), true, func(c *sim.Cmd, _ sim.G1Raw, f uint8) (int32, bool) {
-				return m.RemoveTrackMod(c, f, a)
-			})
+			g.mapCommand(ui.FormatErrorArgs(label(i18n.CantRemovePop3String), name), true, sim.RemoveTrackMod{TrackModsPlacement: a})
 		}
 	case paint.ItemRoadExtra: // rightReleaseRoadExtra (0x004A13C1)
 		if rd := item.Road; rd != nil {
@@ -340,9 +338,7 @@ func (g *Game) handleRightReleased(x, y int) {
 			}
 			a := sim.RoadModsPlacement{X: item.X, Y: item.Y, Z: int32(rd.BaseZ) * 4, Rotation: rd.Rotation, RoadID: rd.RoadID,
 				Index: rd.SequenceIndex, Type: 1 << item.ModID, RoadObjectID: rd.RoadObjectID, Section: g.consModSection}
-			g.mapCommand(ui.FormatErrorArgs(label(i18n.CantRemovePop3String), name), true, func(c *sim.Cmd, _ sim.G1Raw, f uint8) (int32, bool) {
-				return m.RemoveRoadMod(c, f, a)
-			})
+			g.mapCommand(ui.FormatErrorArgs(label(i18n.CantRemovePop3String), name), true, sim.RemoveRoadMod{RoadModsPlacement: a})
 		}
 	case paint.ItemSignal:
 		// rightReleasedSignal (0x004A5AA1): the side under the mouse (the
@@ -362,25 +358,19 @@ func (g *Game) handleRightReleased(x, y int) {
 			if g.consSigRepeat {
 				step = 1
 			}
-			g.mapCommand(label(i18n.CantRemoveSignal), true, func(c *sim.Cmd, _ sim.G1Raw, f uint8) (int32, bool) {
-				return m.RemoveSignalsAuto(c, f, sim.SignalsRemovalAuto{SignalRemoval: a, Step: step})
-			})
+			g.mapCommand(label(i18n.CantRemoveSignal), true, sim.RemoveSignals{SignalsRemovalAuto: sim.SignalsRemovalAuto{SignalRemoval: a, Step: step}})
 		}
 	case paint.ItemTrainStation: // rightReleasedTrainStation (0x004A5B66)
 		if t := item.Track; item.Station != nil && t != nil {
 			a := sim.TrainStationRemoval{X: item.X, Y: item.Y, Z: int32(t.BaseZ) * 4, Rotation: t.Rotation, TrackID: t.TrackID,
 				Index: t.SequenceIndex, TrackObjectID: t.TrackObjectID}
-			g.mapCommand(label(i18n.CantRemoveStation), true, func(c *sim.Cmd, g1 sim.G1Raw, f uint8) (int32, bool) {
-				return m.RemoveTrainStation(c, f, a, g1)
-			})
+			g.mapCommand(label(i18n.CantRemoveStation), true, sim.RemoveTrainStation{TrainStationRemoval: a})
 		}
 	case paint.ItemRoadStation: // rightReleasedRoadStation (0x004A5BDF)
 		if rd := item.Road; item.Station != nil && rd != nil {
 			a := sim.RoadStationRemoval{X: item.X, Y: item.Y, Z: int32(rd.BaseZ) * 4, Rotation: rd.Rotation, RoadID: rd.RoadID,
 				Index: rd.SequenceIndex, RoadObjectID: rd.RoadObjectID}
-			g.mapCommand(label(i18n.CantRemoveStation), true, func(c *sim.Cmd, g1 sim.G1Raw, f uint8) (int32, bool) {
-				return m.RemoveRoadStation(c, f, a, g1)
-			})
+			g.mapCommand(label(i18n.CantRemoveStation), true, sim.RemoveRoadStation{RoadStationRemoval: a})
 		}
 	case paint.ItemAirport: // rightReleasedAirport (0x004A5C58)
 		if s := item.Station; s != nil {
@@ -389,7 +379,7 @@ func (g *Game) handleRightReleased(x, y int) {
 				return
 			}
 			a := sim.AirportRemoval{X: item.X, Y: item.Y, Z: int32(s.BaseZ) * 4}
-			g.mapCommand(label(i18n.CantRemoveAirport), true, func(c *sim.Cmd, g1 sim.G1Raw, f uint8) (int32, bool) { return m.RemoveAirport(c, f, a, g1) })
+			g.mapCommand(label(i18n.CantRemoveAirport), true, sim.RemoveAirport{AirportRemoval: a})
 		}
 	case paint.ItemDock: // rightReleasedDock (0x004A5CC5): from the dock's first tile
 		if s := item.Station; s != nil {
@@ -399,32 +389,26 @@ func (g *Game) handleRightReleased(x, y int) {
 			}
 			fx, fy := firstTile(item.X, item.Y, s.SequenceIndex)
 			a := sim.PortRemoval{X: fx, Y: fy, Z: int32(s.BaseZ) * 4}
-			g.mapCommand(label(i18n.CantRemoveShipPort), true, func(c *sim.Cmd, g1 sim.G1Raw, f uint8) (int32, bool) { return m.RemovePort(c, f, a, g1) })
+			g.mapCommand(label(i18n.CantRemoveShipPort), true, sim.RemovePort{PortRemoval: a})
 		}
 	case paint.ItemTree: // rightReleasedTree (0x004BB116)
 		if t := item.Tree; t != nil {
 			a := sim.TreeRemoval{X: item.X, Y: item.Y, Z: int32(t.BaseZ) * 4, Type: t.TreeObjectID, Quadrant: t.Quadrant, Rotation: t.Rotation}
-			g.mapCommand(label(i18n.ErrorCantRemoveThis), false, func(c *sim.Cmd, _ sim.G1Raw, f uint8) (int32, bool) { return m.RemoveTree(c, f, a) })
+			g.mapCommand(label(i18n.ErrorCantRemoveThis), false, sim.RemoveTree{TreeRemoval: a})
 		}
 	case paint.ItemBuilding: // rightReleasedBuilding (0x0042D9BF): from its first tile
 		if b := item.Building; b != nil {
 			fx, fy := firstTile(item.X, item.Y, b.SequenceIndex)
-			g.mapCommand(label(i18n.ErrorCantRemoveThis), false, func(c *sim.Cmd, _ sim.G1Raw, f uint8) (int32, bool) {
-				return m.RemoveBuilding(c, fx, fy, int32(b.BaseZ)*4, f)
-			})
+			g.mapCommand(label(i18n.ErrorCantRemoveThis), false, sim.RemoveBuilding{X: fx, Y: fy, Z: int32(b.BaseZ) * 4})
 		}
 	case paint.ItemWall: // rightReleasedWall (0x004C4809)
 		if wl := item.Wall; wl != nil {
-			g.mapCommand(label(i18n.ErrorCantRemoveThis), false, func(c *sim.Cmd, _ sim.G1Raw, f uint8) (int32, bool) {
-				return m.RemoveWall(c, f, item.X, item.Y, int32(wl.BaseZ)*4, wl.Rotation)
-			})
+			g.mapCommand(label(i18n.ErrorCantRemoveThis), false, sim.RemoveWall{X: item.X, Y: item.Y, Z: int32(wl.BaseZ) * 4, Rotation: wl.Rotation})
 		}
 	case paint.ItemHeadquarterBuilding: // rightReleasedHeadquarter (0x0042F007)
 		if b := item.Building; b != nil {
 			fx, fy := firstTile(item.X, item.Y, b.SequenceIndex)
-			g.mapCommand(label(i18n.ErrorCantRemoveThis), false, func(c *sim.Cmd, _ sim.G1Raw, f uint8) (int32, bool) {
-				return m.RemoveCompanyHeadquarters(c, f, fx, fy, int32(b.BaseZ)*4)
-			})
+			g.mapCommand(label(i18n.ErrorCantRemoveThis), false, sim.RemoveHeadquarters{X: fx, Y: fy, Z: int32(b.BaseZ) * 4})
 		}
 	default: // noInteraction and the rest: getItemLeft's item opens its list
 		it, ok := g.w.ItemLeftAt(vps, x, y)
