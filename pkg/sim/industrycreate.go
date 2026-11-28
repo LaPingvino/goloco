@@ -103,6 +103,7 @@ func (m *Map) allocateNewIndustry(objID uint8, x, y int32, prng [2]uint32, town 
 		m.Industries = append(m.Industries, scenario.Industry{})
 		copy(m.Industries[at+1:], m.Industries[at:])
 		m.Industries[at] = ind
+		m.industryTaken(uint8(id))
 		return uint8(id), true
 	}
 	return 0, false
@@ -326,6 +327,7 @@ func (m *Map) CreateIndustry(c *Cmd, flags uint8, a IndustryPlacement) (int32, u
 	free := func() { // the slot freed (its name null)
 		for i := range m.Industries {
 			if m.Industries[i].ID == id {
+				m.industryFreed(m.Industries[i])
 				m.Industries = append(m.Industries[:i], m.Industries[i+1:]...)
 				return
 			}

@@ -114,10 +114,37 @@ func (m *Map) RemoveIndustry(c *Cmd, flags uint8, id uint8) (int32, bool) {
 		}
 		for i := range m.Industries {
 			if m.Industries[i].ID == id {
+				m.industryFreed(m.Industries[i])
 				m.Industries = append(m.Industries[:i], m.Industries[i+1:]...)
 				break
 			}
 		}
 	}
 	return m.InflationAdjustedCost(obj.ClearCostFactor, obj.CostIndex, 3), true
+}
+
+// industryFreed keeps a freed industry's record for its empty slot
+// (freedIndustries), in id order.
+func (m *Map) industryFreed(ind scenario.Industry) {
+	m.industryTaken(ind.ID)
+	at := len(m.freedIndustries)
+	for i := range m.freedIndustries {
+		if m.freedIndustries[i].ID > ind.ID {
+			at = i
+			break
+		}
+	}
+	m.freedIndustries = append(m.freedIndustries, scenario.Industry{})
+	copy(m.freedIndustries[at+1:], m.freedIndustries[at:])
+	m.freedIndustries[at] = ind
+}
+
+// industryTaken forgets a slot's freed record: an industry is in it again.
+func (m *Map) industryTaken(id uint8) {
+	for i := range m.freedIndustries {
+		if m.freedIndustries[i].ID == id {
+			m.freedIndustries = append(m.freedIndustries[:i], m.freedIndustries[i+1:]...)
+			return
+		}
+	}
 }

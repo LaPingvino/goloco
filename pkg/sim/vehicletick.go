@@ -58,11 +58,15 @@ func (m *Map) store(i int, c *MotionComponent) {
 }
 
 // Tick is one game tick, OpenLoco.cpp tickLogic in its order: the scenario
-// tick count, dateTick, TileManager::update (the tile loop; onScreen: the
+// tick count, the commands due on this tick (TickCommands: a multiplayer
+// game's, docs/MULTIPLAYER.md), dateTick, TileManager::update (the tile loop; onScreen: the
 // main view's tiles, which it invalidates), WaveManager::update (on the
 // scenario ticks), then the managers (updateManagers).
 func (s *State) Tick(onScreen func(x, y int) bool, om *objects.ObjectManager) {
 	s.ScenarioTicks++
+	if s.TickCommands != nil {
+		s.TickCommands(s.ScenarioTicks) // GameScene::tick: Network::processGameCommands, after the count went up
+	}
 	s.dateTick(om)
 	s.UpdateTiles(onScreen, om)
 	s.UpdateWaves(s.ScenarioTicks)

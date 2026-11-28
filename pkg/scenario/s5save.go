@@ -420,9 +420,19 @@ func (sc *Scenario) putIndustries(gs []byte) {
 		return
 	}
 	present := make([]bool, industryMaxCount)
+	for _, ind := range sc.FreedIndustries { // their slots hold what they last were (IndustryManager nulls only the name)
+		putIndustry(gs[industriesGameStateOffset+int(ind.ID)*industryRecordSize:], ind)
+	}
 	for _, ind := range sc.Industries {
 		present[ind.ID] = true
-		r := gs[industriesGameStateOffset+int(ind.ID)*industryRecordSize:]
+		putIndustry(gs[industriesGameStateOffset+int(ind.ID)*industryRecordSize:], ind)
+	}
+	sc.putEmptyIndustries(gs, present)
+}
+
+// putIndustry is one industry's record.
+func putIndustry(r []byte, ind Industry) {
+	{
 		put16(r, 0x00, ind.Name)
 		put16(r, 0x02, uint16(ind.X))
 		put16(r, 0x04, uint16(ind.Y))
@@ -469,6 +479,10 @@ func (sc *Scenario) putIndustries(gs []byte) {
 		}
 		put32(r, 0x38B, ind.HistoryMinProduction)
 	}
+}
+
+// putEmptyIndustries is the empty slots' records.
+func (sc *Scenario) putEmptyIndustries(gs []byte, present []bool) {
 	for i, p := range present {
 		if !p {
 			r := gs[industriesGameStateOffset+i*industryRecordSize:]

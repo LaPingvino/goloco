@@ -176,7 +176,7 @@ func (s *State) ExportScenario() *scenario.Scenario {
 	sc.UnkRng = [2]uint32{m.Rng2.Srand0(), m.Rng2.Srand1()}
 	sc.ScenarioTicks = m.ScenarioTicks
 	sc.TileUpdateStart = [2]int16{int16(m.tileUpdateX << 5), int16(m.tileUpdateY << 5)}
-	sc.Companies, sc.Industries = m.Companies, m.Industries
+	sc.Companies, sc.Industries, sc.FreedIndustries = m.Companies, m.Industries, m.freedIndustries
 	sc.CurrentDay = m.CurrentDay
 	sc.CompanyNames, sc.CompanyFaces = m.CompanyNames, m.CompanyFaces
 	sc.ControllingCompany = m.ControllingCompany

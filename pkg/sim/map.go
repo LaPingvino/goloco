@@ -67,10 +67,18 @@ type Map struct {
 	// companyAIs is each company's goloco AI (companyai.go), nil none; saved
 	// in goloco's own chunk (companyai_save.go).
 	companyAIs            [companyMaxCount]*companyAI
+	// OnCommand sees every Command applied (an AI's or RunCommand's), with
+	// its outcome: the lockstep experiment records a game's command stream
+	// with it (pkg/lockstep). nil: nobody listens. Not saved.
+	OnCommand func(company uint8, cmd Command, r AIResult)
 	TitleMode             bool                      // SceneManager::isTitleMode (pending breakdowns don\'t happen)
 	ScenarioTicks         uint32                    // GameState scenarioTicks: +1 per game tick (UpdateVehicles)
 	Companies             []scenario.CompanyEconomy // the save\'s companies (economy)
 	Industries            []scenario.Industry       // the save\'s industries (deliveries)
+	// freedIndustries are the industries freed in play, by id order, as they
+	// last were: an empty slot keeps its record but the name (IndustryManager
+	// only nulls it), and a save writes those bytes (industryremove.go).
+	freedIndustries []scenario.Industry
 	vehicleMangled113623B uint8                     // VehicleHead.cpp module static _vehicleMangled_113623B (sub_4ACEF1)
 	CurrentDay            uint32                    // GameState general.currentDay
 	CompanyNames          []uint16                  // company slot → name StringId
@@ -262,6 +270,7 @@ func (m *Map) LoadScenario(sc *scenario.Scenario) {
 	m.tileUpdateX, m.tileUpdateY = int(sc.TileUpdateStart[0]>>5)&0xF, int(sc.TileUpdateStart[1]>>5)&0xF
 	m.Companies = sc.Companies
 	m.Industries = sc.Industries
+	m.freedIndustries = nil // an empty slot's bytes are the file's (Raw) until one is freed in play
 	m.CurrentDay = sc.CurrentDay
 	m.CompanyNames = sc.CompanyNames
 	m.CompanyFaces = sc.CompanyFaces

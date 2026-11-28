@@ -8,14 +8,15 @@ import (
 	"github.com/LaPingvino/goloco/pkg/scenario"
 )
 
-// An AI's actions: game commands a player has, with explicit arguments, each
-// through DoCommandFor under the AI's company at a player's price
-// (AI-INTERFACE.md §1, §6). The set is closed: an AICommand is one of the
-// types below. Query runs the query pass alone (the funding check included,
+// Game commands with explicit arguments, each through DoCommandFor under the
+// issuing company at a player's price: an AI's actions (AI-INTERFACE.md §1,
+// §6) and the commands a multiplayer game sends over the wire
+// (docs/MULTIPLAYER.md; RunCommand, netcmd.go). The set is closed: a Command
+// is one of the types below. Query runs the query pass alone (the funding check included,
 // so it says whether the company could pay); Do applies.
 
-// AICommand is one game command an AI may issue.
-type AICommand interface {
+// Command is one game command, an AI's or a player's.
+type Command interface {
 	fmt.Stringer
 	// expenditure is the command's setExpenditureType.
 	expenditure() uint8
@@ -47,12 +48,12 @@ type AIResult struct {
 }
 
 // Query runs c's query pass for the AI's company and changes nothing.
-func (v *AIView) Query(c AICommand) AIResult { return v.issue(c, 0) }
+func (v *AIView) Query(c Command) AIResult { return v.issue(c, 0) }
 
 // Do runs c for the AI's company: checked, funded, applied and paid.
-func (v *AIView) Do(c AICommand) AIResult { return v.issue(c, CmdApply) }
+func (v *AIView) Do(c Command) AIResult { return v.issue(c, CmdApply) }
 
-func (v *AIView) issue(cmd AICommand, flags uint8) AIResult {
+func (v *AIView) issue(cmd Command, flags uint8) AIResult {
 	m := v.m
 	c := &Cmd{Company: v.id, Objects: v.om, Players: func(id uint8) bool { return m.IsPlayerCompany(int(id)) }}
 	r := AIResult{Vehicle: EntityIDNull, Station: -1, AltRoadObject: 0xFF}
@@ -70,6 +71,12 @@ func (v *AIView) issue(cmd AICommand, flags uint8) AIResult {
 	r.BridgeHeight = c.BridgeHeight
 	if _, road := cmd.(BuildRoad); road {
 		r.AltRoadObject = c.AltRoadObject // only createRoad sets alternateRoadObjectId
+	}
+	if flags&CmdApply != 0 && m.OnCommand != nil {
+		m.OnCommand(v.id, cmd, r)
+	}
+	if v.st == nil { // a player's command (RunCommand): no AI log
+		return r
 	}
 	if flags&CmdApply == 0 {
 		v.st.queries++ // dry runs are counted, not logged: a search makes thousands

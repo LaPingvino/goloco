@@ -254,6 +254,32 @@ verify it, commit, update this file (queue + one tick-log line), stop. Don't sta
 > 5. N7 construction: the list DONE 2026-11-18 (branch n7-construction); what is left is listed under N7.
 > 6. N19 tool cursors — done 2026-11-19 (the other tools' cursors: N47).
 > 7. N31 landscape generation leftovers (random new games only).
+> 8. MULTIPLAYER (Joop 2026-11-28: "go for it!"; queued after playability, items 1-7). Design: docs/MULTIPLAYER.md
+>    (lockstep of stamped commands, seeds every tick + state hash every N, background checkpoints in goloco's save
+>    format with repair by checkpoint + replay; gameplay after OpenTTD's; upstream OpenLoco's unfinished UDP layer
+>    noted). DONE 2026-11-28, the foundation: sim.Command (was AICommand) is the wire format (netcmd.go: Encode/
+>    DecodeCommand, Map.RunCommand, State.TickCommands, Map.OnCommand, ReleaseCompanyAI); pkg/lockstep (Stamped,
+>    Peer, Seeds, Hash, checkpoints, Repair) and the headless experiment (go run ./cmd/lockstep; TestLockstepExperiment,
+>    GOLOCO_LOCKSTEP_LONG=1 for 100,000 ticks). Fixed on the way: an industry freed in play wrote its empty slot from
+>    the loaded file's bytes (now Map.freedIndustries: its last record, as OpenLoco keeps it).
+>    Next, in order:
+>    a. The UI's commands as Command kinds: every DoCommandFor closure in cmd/goloco (construction window, station /
+>       signal / terraform / industry tools, vehicle windows, company and finance windows, rightclick demolish) gets
+>       a kind, so a player's action can be sent. Then the local game issues them too (one path, single player or not).
+>    b. The view out of the sim (MULTIPLAYER.md §5): ControllingCompany's branches (money effects, PostMessage
+>       audiences, news), Rng2 / waves out of the shared state and the hash, UpdateEffects' CurrentRotation.
+>    c. The relay: a small Go WebSocket relay (coder/websocket) on the VPS; authority = a peer; heartbeat with the tick
+>       allowance and the seeds; join = checkpoint + commands; pause on join. Then the lobby/seat UI (MULTIPLAYER.md §7
+>       items 1-3: seats, the join command, pausing).
+>    d. Latent desyncs the reflect walk found (live vs loaded, MULTIPLAYER.md §5): per-kind element slices in another
+>       order than Order (code that ranges t.Walls / t.Tracks directly), stale bit-7 Order flags, vehicle LastIncome
+>       zero live but the file's bytes loaded; other empty slots (towns, stations, companies) written from Raw as the
+>       industries were.
+>    e. Speed: vehiclesOnTile scans every entity per collision check (>50% of a tick on the title save, ~5 ms/tick):
+>       the entity tile lists (EntityManager's spatial index), proven equal to the scan.
+>    f. cmd/lockstep's log on wasm vs amd64 diffed (cross-build determinism); chunked checkpoint deltas; a busier
+>       recorded game (buslink's 36 commands all fall in the first 467 ticks: several AIs, or a UI playthrough's
+>       commands once (a) is done).
 > Small NOW items (N40–N55) are batched a few per tick when nothing above fits in one; also the clickables count
 > (Completion measure below) refreshed, so the gaps rank by size.
 > Then, as time allows ("the rest can make do"): sounds steps 3–4 and window clicks, zoom 2×/4×, N6/N17 window
@@ -2695,3 +2721,13 @@ annotate the windows already ported, then put the real figure in docs/STATUS.md.
   digits / the paused blink phase (the runs' timing) and one tooltip row over that text. TestTimePanelWidgetAt.
   Not ported: a pressed button's borderInset, onMouseHover = onMouseDown (the map/chat menu opening on hover),
   updateDaily's tooltip close. Unit 23 ok 0 FAIL, playthroughs 26/26.
+- 2026-11-28 (Multiplayer foundation — Joop: "go for it!") — docs/MULTIPLAYER.md (lockstep, seeds per tick + hash,
+  checkpoints and repair, transport, determinism risks, upstream's unfinished UDP layer, OpenTTD's model, Gameplay);
+  sim.Command is the wire format (netcmd.go) and pkg/lockstep + cmd/lockstep the headless experiment. Title save,
+  a buslink company recorded (36 commands, ticks 19-467), two peers replaying it: short run (4,000, in the suite)
+  36/36 commands with the recording's outcome, B pushed off at 250, found by the hash at 300, repaired from 200
+  replaying 9 commands, agreed to the end; long run 100,000 ticks, 1,000 hash checks, B pushed off at 61,350,
+  repaired from 300 ticks back, agreed at 100,000 (hash 0d267b97fc5c9068). Found and fixed: a checkpoint must
+  load without createAllMapAnimations (the game's load re-adds ended industry animations, in OpenLoco too); an
+  industry freed in play wrote its empty slot from the loaded file's bytes (Map.freedIndustries). Queue item 8
+  lists what is next (UI commands, view out of the sim, relay, latent desyncs, vehiclesOnTile speed).

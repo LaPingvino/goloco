@@ -196,6 +196,10 @@ type Scenario struct {
 	TileUpdateStart                  [2]int16         // GameState tileUpdateStartLocation (0x156, world units): the tile loop's next start
 	Companies                        []CompanyEconomy // per company slot (parseCompanyEconomy)
 	Industries                       []Industry       // non-empty industry slots (parseIndustries)
+	// FreedIndustries are industries freed in play, as they last were: their
+	// empty slots' records (the name aside) are written from them, not from
+	// Raw (putIndustries). Set by the sim's export, not by a load.
+	FreedIndustries []Industry
 	RoadUsableByAll                  uint32
 	Entities                         []VehicleEntity
 	EntityLists                      *EntityLists       // EntityManager's lists (saved games; nil for a .SC5)

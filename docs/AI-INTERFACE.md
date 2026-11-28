@@ -447,7 +447,7 @@ commands), H8 and H9 (direct writes; the engine keeps its own bookkeeping), H11 
 The interface is built in pkg/sim (companyai.go, companyai_view.go, companyai_actions.go); the reference AI is
 pkg/companyai's `buslink`. It differs from the §6 draft in three ways. It is one `AIView` per think (observations,
 PRNG, log, `Query`/`Do`) rather than separate Observer and Actor values. The command set is closed: an
-`AICommand` has unexported methods, so only pkg/sim's commands exist. Dry runs are counted (`AIQueries`), not
+`Command` (was `AICommand`) has unexported methods, so only pkg/sim's commands exist. Dry runs are counted (`AIQueries`), not
 logged, because a route search makes thousands.
 
 - **G1 done.** `Map.CreateTrack(c, flags, TrackPlacement)` and `Map.CreateRoad(c, flags, RoadPlacement)` are

@@ -35,6 +35,11 @@ type State struct {
 	blueprintGhost *[3]int32
 	blueprintG1    G1Raw
 
+	// TickCommands runs the commands stamped for a tick, at its start
+	// (GameScene::tick's Network::processGameCommands, docs/MULTIPLAYER.md;
+	// pkg/lockstep). nil: none. Not saved.
+	TickCommands func(tick uint32)
+
 	// Waves (wave.go): the wave table (they draw from Map.Rng2).
 	Waves [MaxWaves]Wave
 }

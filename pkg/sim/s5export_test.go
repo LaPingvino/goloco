@@ -170,7 +170,10 @@ func canonicalVehicles(es []scenario.VehicleEntity) []scenario.VehicleEntity {
 var notSaved = map[string]bool{"SpriteLeft": true, "SpriteTop": true, "SpriteRight": true, "SpriteBottom": true,
 	"vehicleMangled113623B": true, "LastPlacedWallBaseZ": true, "LastCollision": true,
 	"Sounds":         true, // the sounds asked for this frame, played and gone, never saved
-	"AnimationSlots": true} // freed slots past the count: written by the save, unused, not read back
+	"AnimationSlots": true, // freed slots past the count: written by the save, unused, not read back
+	// freedIndustries: an empty industry slot's last record, kept for the save; a loaded game has it in the
+	// file's bytes (Raw) instead — the same bytes saved (pkg/lockstep's hash checks those).
+	"freedIndustries": true}
 
 // valueOf reads unexported fields too (by value).
 func valueOf(v reflect.Value) any {

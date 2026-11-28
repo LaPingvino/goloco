@@ -451,7 +451,7 @@ func (q *posHeap) pop() int {
 // placement, its two orders, the start.
 func (b *BusLink) buildStep(v *sim.AIView) {
 	p := &b.plan
-	var cmd sim.AICommand
+	var cmd sim.Command
 	switch p.step {
 	case 0, 1:
 		cmd = stopCommand(p.stops[p.step], p.stopType)
@@ -493,7 +493,7 @@ func (b *BusLink) buildStep(v *sim.AIView) {
 // doPaid queries cmd and applies it; a refusal for want of cash first raises
 // the loan (by the shortfall, in 1000s, up to the maximum) as a player would
 // in the Company window.
-func (b *BusLink) doPaid(v *sim.AIView, cmd sim.AICommand) sim.AIResult {
+func (b *BusLink) doPaid(v *sim.AIView, cmd sim.Command) sim.AIResult {
 	q := v.Query(cmd)
 	if !q.OK && q.Err == i18n.NotEnoughCashRequiresCurrency32 {
 		c := v.Company()
