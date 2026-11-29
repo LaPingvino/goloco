@@ -208,8 +208,14 @@ What the sim must never depend on, and what this audit found:
   - `UpdateEffects` takes no rotation: money effects move at rotation 0's nudge and the painter adds the
     rest at its own (`MoneyEffect.Drift`). Name labels' frames follow the rotation and are left out of the
     hash; sprite bounds are never saved.
-  - Left (LOOP.md MULTIPLAYER (b)): construction ghosts in the shared tiles, the UI's last-option fields in
-    the GameState, the messages' display state, per-viewer news wording.
+  - *Done 2026-11-29, second pass.* The windows' remembered choices (`sim.Choices`) are the view's and
+    masked. The messages are hashed without their display state (timeActive, activeMessageIndex). The
+    construction ghosts never reach a save (removeGhostElements); what they leave on real elements
+    (hasGhostMods, hasSignal / hasStation of a ghost's track, a ghost signal side) is masked. Each screen
+    reads the seats' news as its own (`Map.ViewedType`).
+  - Left (LOOP.md MULTIPLAYER (b)): the industry and vehicle placement ghosts write shared records; the
+    eviction at 200 messages reads timeActive (MessageManager::post), so display state decides which
+    message goes.
 - **Process globals.**
   - `sim.Config` (the Options window's settings) is shared state that must be equal on all peers: the
     authority's settings travel with the checkpoint.

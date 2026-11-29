@@ -1,5 +1,7 @@
 package sim
 
+import "github.com/LaPingvino/goloco/pkg/objects"
+
 // The news' share of MessageManager (MessageManager.cpp sub_428E47,
 // getActiveHighestPriority) and NewsWindow::open's choice of what shows a
 // message (Ui/Windows/News/Common.cpp open): none, the ticker in the bottom
@@ -60,6 +62,46 @@ func (e *Message) SetActive(on bool) {
 	}
 }
 func (e *Message) SetUserSelected() { e.SetActive(true); e.TimeActive |= 1 << 15 }
+
+// ViewedType is the type this screen reads a message as, and whether it
+// shows here at all (docs/MULTIPLAYER.md §5). Upstream posts the player's
+// own news for getControllingId; goloco posts it for the seat it concerns
+// (date.go, companyvalue.go) and each screen reads it as upstream's player
+// there would: another seat's completed challenge as "beaten"
+// (evaluateChallengeProgress posts haveBeenBeaten for a competitor), its
+// bankruptcy as a competitor's; its failure, bankruptcy warnings and
+// promotion — upstream's for the player only, with no competitor wording —
+// don't show. A message about a company in no seat, or about this screen's,
+// reads as posted: in single player always.
+func (m *Map) ViewedType(e *Message) (MessageType, bool) {
+	company := e.CompanyID
+	if e.Type == MsgCompanyPromoted {
+		company = uint8(e.Subjects[0]) // posted for no company, about subject 0's
+	}
+	if company == m.ControllingCompany || !m.IsPlayerCompany(int(company)) {
+		return e.Type, true
+	}
+	switch e.Type {
+	case MsgCongratulationsCompleted:
+		return MsgHaveBeenBeaten, true
+	case MsgBankruptcyDeclared:
+		return MsgBankruptcyDeclaredCompetitor, true
+	case MsgFailedObjectives, MsgBankruptcyWarning6MonthsRemaining, MsgBankruptcyWarning3MonthsRemaining, MsgCompanyPromoted:
+		return e.Type, false
+	}
+	return e.Type, true
+}
+
+// ViewedText is the message's text as this screen reads it (ViewedType):
+// the text formatted at posting, or the other type's wording formatted now.
+func (m *Map) ViewedText(e *Message, om *objects.ObjectManager) string {
+	if t, _ := m.ViewedType(e); t != e.Type {
+		v := *e
+		v.Type = t
+		return m.messageText(v, om)
+	}
+	return e.Text
+}
 
 // Message is MessageManager::get: nil for an id past the messages.
 func (m *Map) Message(id uint16) *Message {
@@ -193,8 +235,9 @@ type NewsOpening struct {
 // when the company isn't the player's —: none makes it inactive (the active
 // index stays, as upstream), ticker shows the ticker. The sound of a new
 // message is the notification, or the type's own when the message is no
-// company's or the player's; none with news sounds off. ok false: no such
-// message.
+// company's or the player's; none with news sounds off. The type is the one
+// this screen reads (ViewedType): another seat's own news goes as a setting
+// of none. ok false: no such message.
 func (m *Map) OpenNews(id uint16, sceneAge int, setting func(criticality uint8) NewsType, playSounds bool) (o NewsOpening, ok bool) {
 	e := m.Message(id)
 	if e == nil {
@@ -203,7 +246,12 @@ func (m *Map) OpenNews(id uint16, sceneAge int, setting func(criticality uint8) 
 	o.Sound = SoundIDNull
 	o.Old = e.TimeActive != 0 && sceneAge >= 10
 	m.ActiveMessageIndex = id
-	d := e.Descriptor()
+	t, shown := m.ViewedType(e)
+	if !shown { // another seat's own news: as a setting of none
+		e.SetActive(false)
+		return o, true
+	}
+	d := (&Message{Type: t}).Descriptor()
 	if !o.Old {
 		crit := d.Criticality
 		if crit == MsgCritMajorCompany && e.CompanyID != m.ControllingCompany {

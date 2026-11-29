@@ -32,7 +32,7 @@ type Map struct {
 	// InvalidateEntity: see entitymove.go (EntityBase::invalidateSprite).
 	InvalidateEntity InvalidateEntity
 	// InvalidateTile: ViewportManager::invalidate(pos, …) (entitymove.go).
-	InvalidateTile InvalidateTile
+	InvalidateTile   InvalidateTile
 	Width, Height    int
 	Tiles            [][]Tile        // [y][x]
 	Towns            []scenario.Town // parsed town records
@@ -64,22 +64,22 @@ type Map struct {
 	Rng1                  core.Prng // GameState rng (gPrng1), from the save
 	// companyAIs is each company's goloco AI (companyai.go), nil none; saved
 	// in goloco's own chunk (companyai_save.go).
-	companyAIs            [companyMaxCount]*companyAI
+	companyAIs [companyMaxCount]*companyAI
 	// OnCommand sees every Command applied (an AI's or RunCommand's), with
 	// its outcome: the lockstep experiment records a game's command stream
 	// with it (pkg/lockstep). nil: nobody listens. Not saved.
-	OnCommand func(company uint8, cmd Command, r AIResult)
-	TitleMode             bool                      // SceneManager::isTitleMode (pending breakdowns don\'t happen)
-	ScenarioTicks         uint32                    // GameState scenarioTicks: +1 per game tick (UpdateVehicles)
-	Companies             []scenario.CompanyEconomy // the save\'s companies (economy)
-	Industries            []scenario.Industry       // the save\'s industries (deliveries)
+	OnCommand     func(company uint8, cmd Command, r AIResult)
+	TitleMode     bool                      // SceneManager::isTitleMode (pending breakdowns don\'t happen)
+	ScenarioTicks uint32                    // GameState scenarioTicks: +1 per game tick (UpdateVehicles)
+	Companies     []scenario.CompanyEconomy // the save\'s companies (economy)
+	Industries    []scenario.Industry       // the save\'s industries (deliveries)
 	// freedIndustries are the industries freed in play, by id order, as they
 	// last were: an empty slot keeps its record but the name (IndustryManager
 	// only nulls it), and a save writes those bytes (industryremove.go).
-	freedIndustries []scenario.Industry
-	vehicleMangled113623B uint8                     // VehicleHead.cpp module static _vehicleMangled_113623B (sub_4ACEF1)
-	CurrentDay            uint32                    // GameState general.currentDay
-	CompanyNames          []uint16                  // company slot → name StringId
+	freedIndustries       []scenario.Industry
+	vehicleMangled113623B uint8    // VehicleHead.cpp module static _vehicleMangled_113623B (sub_4ACEF1)
+	CurrentDay            uint32   // GameState general.currentDay
+	CompanyNames          []uint16 // company slot → name StringId
 
 	// tileUpdateX/Y is GameState tileUpdateStartLocation in tiles: the tile
 	// loop's start offset within its 16×16 block (UpdateTiles, wave.go). It
@@ -90,37 +90,31 @@ type Map struct {
 	// LastAdjoiningStation / Pos are the legacy return state's
 	// lastConstructedAdjoiningStation (-1 null) and ...Pos (X -1: none), set
 	// by a ghost CreateTrainStation for the Station tab.
-	LastAdjoiningStation                                    int
-	LastAdjoiningStationX, LastAdjoiningStationY            int32
-	TrafficHandedness                                       uint8                   // GameState trafficHandedness
-	LastRailroadOption, LastRoadOption, LastTrackTypeOption uint8                   // GameState: the toolbar's last track / road
-	LastBuildVehiclesOption                                 uint8                   // GameState: the Build Vehicles menu's last type (VehicleType)
-	LastVehicleType                                         uint8                   // GameState: the Vehicles menu's last type (VehicleType)
-	LastAirport, LastShipPort                               uint8                   // GameState: the Port menu's airport / dock object (0xFF: none)
-	Construction                                            scenario.Construction   // Scenario::getConstruction: the construction window's remembered choices
-	LastMapWindow                                           scenario.LastMapWindow  // GameState lastMapWindowAttributes (getLastMapWindowAttributes)
-	PickupDirection                                         uint8                   // GameState pickupDirection: placing vehicles facing the other way
-	UnlockedVehicles                                        [][7]uint32             // per company: Company::unlockedVehicles
-	CurrentYear                                             uint16                  // GameState general.currentYear
-	CurrentMonth                                            uint8                   // GameState general.currentMonth
-	CurrentDayOfMonth                                       uint8                   // GameState general.currentDayOfMonth
-	GameStateFlags                                          uint32                  // GameState flags: tileManagerLoaded 1, unk2 2
-	IndustryManagerFlags                                    uint8                   // GameState industryFlags: disallowIndustriesCloseDown 1
-	CompanyRecords                                          scenario.CompanyRecords // GameState companyRecords (PARTIAL: setting a record, arrival.go)
-	NumberOfIndustries                                      uint8                   // GameState numberOfIndustries: 0 low, 1 medium, 2 high
-	DayCounter                                              uint16                  // GameState general.dayCounter
-	PlayerCompanies                                         [2]uint8                // GameState playerCompanies
-	LoanInterestRate                                        uint8                   // GameState loanInterestRate
-	MaxLoanSize                                             uint16                  // GameState maxLoanSize
-	StartingLoanSize                                        uint16                  // GameState startingLoanSize
-	SeaLevel, LastLandOption                                uint8                   // GameState seaLevel, lastLandOption
-	DefaultTreeObjectId, DefaultWallObjectId                uint8                   // GameState defaultTreeObjectId / defaultWallObjectId: the Terraform window's tree and wall (0xFF none), saved; reset on load
-	CurrentSnowLine, CurrentSeason                          uint8                   // GameState currentSnowLine, currentSeason
-	EntriesEnd                                              int                     // TileManager entriesEnd as the generator's inserts move it (numFreeElements = kMaxElements − EntriesEnd)
-	PreferredAI                                             [3]uint8                // GameState preferredAI intelligence / aggressiveness / competitiveness
-	MaxCompetingCompanies                                   uint8                   // GameState maxCompetingCompanies (produceCompanies, companyai.go)
-	CompetitorStartDelay                                    uint8                   // GameState competitorStartDelay: months until produceCompanies starts competitors
-	ProduceAICompanyTimeout                                 uint8                   // GameState produceAICompanyTimeout: ticks to the next produceCompanies (192)
+	LastAdjoiningStation                         int
+	LastAdjoiningStationX, LastAdjoiningStationY int32
+	TrafficHandedness                            uint8                   // GameState trafficHandedness
+	LastTrackTypeOption                          uint8                   // GameState defaultTrackTypeObjectId: from the objects (shared)
+	UnlockedVehicles                             [][7]uint32             // per company: Company::unlockedVehicles
+	CurrentYear                                  uint16                  // GameState general.currentYear
+	CurrentMonth                                 uint8                   // GameState general.currentMonth
+	CurrentDayOfMonth                            uint8                   // GameState general.currentDayOfMonth
+	GameStateFlags                               uint32                  // GameState flags: tileManagerLoaded 1, unk2 2
+	IndustryManagerFlags                         uint8                   // GameState industryFlags: disallowIndustriesCloseDown 1
+	CompanyRecords                               scenario.CompanyRecords // GameState companyRecords (PARTIAL: setting a record, arrival.go)
+	NumberOfIndustries                           uint8                   // GameState numberOfIndustries: 0 low, 1 medium, 2 high
+	DayCounter                                   uint16                  // GameState general.dayCounter
+	PlayerCompanies                              [2]uint8                // GameState playerCompanies
+	LoanInterestRate                             uint8                   // GameState loanInterestRate
+	MaxLoanSize                                  uint16                  // GameState maxLoanSize
+	StartingLoanSize                             uint16                  // GameState startingLoanSize
+	SeaLevel, LastLandOption                     uint8                   // GameState seaLevel, lastLandOption
+	DefaultTreeObjectId, DefaultWallObjectId     uint8                   // GameState defaultTreeObjectId / defaultWallObjectId: the Terraform window's tree and wall (0xFF none), saved; reset on load
+	CurrentSnowLine, CurrentSeason               uint8                   // GameState currentSnowLine, currentSeason
+	EntriesEnd                                   int                     // TileManager entriesEnd as the generator's inserts move it (numFreeElements = kMaxElements − EntriesEnd)
+	PreferredAI                                  [3]uint8                // GameState preferredAI intelligence / aggressiveness / competitiveness
+	MaxCompetingCompanies                        uint8                   // GameState maxCompetingCompanies (produceCompanies, companyai.go)
+	CompetitorStartDelay                         uint8                   // GameState competitorStartDelay: months until produceCompanies starts competitors
+	ProduceAICompanyTimeout                      uint8                   // GameState produceAICompanyTimeout: ticks to the next produceCompanies (192)
 	// Competitors is the goloco AI produceCompanies gives the competitors it
 	// starts (companyai.go); its zero value, no AI, starts none.
 	Competitors Competitors
@@ -128,13 +122,13 @@ type Map struct {
 	// (cmd/goloco companyai.go): its OpenLoco AI companies stay OpenLoco's
 	// even when the setting takes them over on load. goloco's own, in the
 	// save's AI chunk (companyai_save.go).
-	KeepOpenLocoAI bool
-	DefaultLevelCrossingType                                uint8                   // GameState currentDefaultLevelCrossingType
-	ForbiddenVehiclesPlayers, ForbiddenVehiclesCompetitors  uint16
-	Objective                                               scenario.Objective // the scenario objective
-	ObjectiveUntilYear                                      uint16             // scenarioObjectiveProgress.timeLimitUntilYear
-	ObjectiveMonthsInChallenge                              uint16             // scenarioObjectiveProgress.monthsInChallenge
-	ObjectiveCompletedInMonths                              uint16             // scenarioObjectiveProgress.completedChallengeInMonths
+	KeepOpenLocoAI                                         bool
+	DefaultLevelCrossingType                               uint8 // GameState currentDefaultLevelCrossingType
+	ForbiddenVehiclesPlayers, ForbiddenVehiclesCompetitors uint16
+	Objective                                              scenario.Objective // the scenario objective
+	ObjectiveUntilYear                                     uint16             // scenarioObjectiveProgress.timeLimitUntilYear
+	ObjectiveMonthsInChallenge                             uint16             // scenarioObjectiveProgress.monthsInChallenge
+	ObjectiveCompletedInMonths                             uint16             // scenarioObjectiveProgress.completedChallengeInMonths
 	// CurrencyMultiplicationFactor prices cost indices (Economy).
 	CurrencyMultiplicationFactor [32]uint32
 

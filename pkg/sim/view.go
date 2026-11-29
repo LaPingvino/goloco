@@ -1,6 +1,9 @@
 package sim
 
-import "github.com/LaPingvino/goloco/pkg/core"
+import (
+	"github.com/LaPingvino/goloco/pkg/core"
+	"github.com/LaPingvino/goloco/pkg/scenario"
+)
 
 // View is the part of the game one player's screen owns
 // (docs/MULTIPLAYER.md §5): what peers in a multiplayer game may hold
@@ -10,18 +13,27 @@ import "github.com/LaPingvino/goloco/pkg/core"
 // saved parts out (scenario.SharedState).
 //
 // The rules for the simulation:
+//
 //   - ControllingCompany is the company this screen plays. The simulation
 //     branches on the seats (PlayerCompanies, IsPlayerCompany) instead:
 //     those every peer holds alike. In single player the two are one.
+//
 //   - CurrentRotation only places things on this screen: sprite bounds,
 //     name labels, the money effects' drift (moneyeffect.go), all drawn.
+//
 //   - Rng2 (gPrng2) is drawn by what a screen shows: waves on the visible
 //     tiles, sound frequencies. Nothing shared draws it.
 //
-// Still in the shared state though a screen's (LOOP.md, item (b)'s rest):
-// the surface elements' wave flag (with the waves), the name labels'
-// frames, the saved view — saved, so the hash masks them — and the
-// construction ghosts and messages' display state.
+//   - Choices (the windows' remembered choices) are written by the
+//     interface only; the simulation never reads them.
+//
+// Saved with the game though a screen's, so the hash masks them
+// (scenario.SharedState): the surface elements' wave flag (with the
+// waves), the name labels' frames, the saved view, Choices' bytes, the
+// messages' display state (timeActive, activeMessageIndex) and what the
+// construction ghosts leave on real elements (hasGhostMods, a ghost
+// signal's traces). The ghost elements themselves never reach a save
+// (removeGhostElements).
 type View struct {
 	// ControllingCompany is getControllingId: this screen's company. A save
 	// writes the first seat (PlayerCompanies[0]) as upstream's
@@ -35,4 +47,26 @@ type View struct {
 	Rng2 core.Prng
 	// Waves is the wave table (wave.go; they draw from Rng2).
 	Waves [MaxWaves]Wave
+	Choices
+}
+
+// Choices are the GameState fields the windows remember their last choice
+// in — one screen's, kept through a lockstep repair (pkg/lockstep).
+type Choices struct {
+	LastRailroadOption, LastRoadOption uint8                  // GameState defaultRailroadObjectId / defaultRoadObjectId: the toolbar's last track / road
+	LastBuildVehiclesOption            uint8                  // GameState defaultBuildVehicleType: the Build Vehicles menu's last type (VehicleType)
+	LastVehicleType                    uint8                  // GameState lastVehicleType: the Vehicles menu's last type (VehicleType)
+	LastAirport, LastShipPort          uint8                  // GameState lastAirport / lastShipPort: the Port menu's objects (0xFF: none)
+	Construction                       scenario.Construction  // Scenario::getConstruction: the construction window's remembered choices
+	LastMapWindow                      scenario.LastMapWindow // GameState lastMapWindowAttributes (getLastMapWindowAttributes)
+	PickupDirection                    uint8                  // GameState pickupDirection: placing vehicles facing the other way
+}
+
+// PlayAs puts company in the first seat and this screen on it: the
+// diagnostics' "play as" (cmd/goloco diag_*.go). The simulation's player
+// branches follow the seats, not the screen (see View), so a diagnostic
+// that set only ControllingCompany would play as no one. A seated company
+// is a player's: its AI stops (CompanyManager::isPlayerCompany).
+func (m *Map) PlayAs(company uint8) {
+	m.PlayerCompanies[0], m.ControllingCompany = company, company
 }

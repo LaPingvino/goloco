@@ -47,13 +47,6 @@ func Stamp(tick, seq uint32, company uint8, cmd sim.Command) (Stamped, error) {
 // from it, so most desyncs show here within a few ticks.
 func Seeds(s *sim.State) [2]uint32 { return [2]uint32{s.Rng1.Srand0(), s.Rng1.Srand1()} }
 
-// newsText is the news messages in the S5 game state (0x13B6-0xB95A): a
-// loaded game keeps a message's bytes after its terminator from the file
-// and a played one zeroes them, so a checkpoint round trip changes them
-// with no effect on play (companyai TestAISaveResumes). The hash leaves
-// them out.
-const newsStart, newsEnd = 0x13B6, 0xB95A
-
 // snapshot is the save the state makes now (S5::exportGameStateToFile's
 // PrepareSave, then the S5 file without save details or packed objects).
 // PrepareSave tidies the state as every save does, so every peer takes its
@@ -63,20 +56,16 @@ func snapshot(s *sim.State) *scenario.S5File {
 	return s.ExportScenario().SavedGameFile(make([]byte, scenario.SaveDetailsSize), s.Raw.RequiredObjects)
 }
 
-// hashFile is the state hash: FNV-1a over the game state (news text left
-// out), the tile elements and goloco's AI and text chunks — the shared
-// part only (scenario.SharedState): what a peer's own view holds (gPrng2,
-// the waves, the name labels at its rotation, the saved view) peers may
-// hold apart. The checkpoint's save keeps it all.
+// hashFile is the state hash: FNV-1a over the game state, the tile
+// elements and goloco's AI and text chunks — the shared part only
+// (scenario.SharedState): what a peer's own view holds (gPrng2, the waves,
+// the name labels at its rotation, the saved view, the windows' choices,
+// the messages' display state, the ghosts' traces) peers may hold apart.
+// The checkpoint's save keeps it all.
 func hashFile(f *scenario.S5File) uint64 {
 	h := fnv.New64a()
 	gs, tiles := scenario.SharedState(f.GameState, f.TileElements)
-	if len(gs) >= newsEnd {
-		h.Write(gs[:newsStart])
-		h.Write(gs[newsEnd:])
-	} else {
-		h.Write(gs)
-	}
+	h.Write(gs)
 	h.Write(tiles)
 	h.Write(f.GolocoAI)
 	h.Write(f.GolocoText)
@@ -188,6 +177,9 @@ func (p *Peer) load(save []byte) error {
 		s.ReleaseCompanyAI(id)
 	}
 	s.TickCommands = p.runTick
+	if p.S != nil { // a repair: the peer's windows keep their choices
+		s.Choices = p.S.Choices
+	}
 	p.S = s
 	p.applyView()
 	return nil

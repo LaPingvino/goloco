@@ -122,7 +122,7 @@ func (g *Game) diagPlayable() {
 		if _, ok := m.VehiclePickup(c, sim.CmdApply, oh.ID); !ok {
 			continue // moving: can't be modified
 		}
-		m.ControllingCompany, m.PlayerCompanies[0] = oh.Owner, oh.Owner
+		m.PlayAs(oh.Owner)
 		m.Companies[oh.Owner].Cash += 5_000_000 // funded: the title's companies are nearly broke
 		var cars []uint16
 		for _, car := range tr.Cars {
@@ -162,7 +162,7 @@ func (g *Game) diagDragCar() {
 		if h.VehicleType != 0 || len(tr.Cars) < 3 {
 			continue
 		}
-		m.ControllingCompany = h.Owner
+		m.PlayAs(h.Owner)
 		m.Entities[tr.Veh2].CurrentSpeed = 0
 		m.Entities[tr.Head].VehicleFlags |= sim.VehicleFlagCommandStop
 		g.inTitleScreen = false
@@ -205,7 +205,7 @@ func (g *Game) diagSell() {
 		if h.VehicleType != 0 || len(tr.Cars) == 0 {
 			continue
 		}
-		m.ControllingCompany = h.Owner
+		m.PlayAs(h.Owner)
 		c := &sim.Cmd{Company: h.Owner, Objects: g.r.ObjMgr}
 		var nh uint16
 		if _, ok := m.CreateVehicle(c, sim.CmdApply, m.Entities[tr.Cars[0][0].Body].ObjectID, true, &nh); !ok {
@@ -231,7 +231,7 @@ func (g *Game) diagRename() {
 	trains, _ := m.Trains()
 	for _, tr := range trains {
 		if h := m.Entities[tr.Head]; h.VehicleType == 0 {
-			m.ControllingCompany = h.Owner
+			m.PlayAs(h.Owner)
 			g.inTitleScreen = false
 			g.openVehicleWindow(h.ID, 3)
 			g.frontVehicleWin().HandleClick(g.frontVehicleWin().X+40, g.frontVehicleWin().Y+6)
@@ -261,7 +261,7 @@ func (g *Game) diagRefit() {
 		if h.VehicleType != 0 {
 			continue
 		}
-		m.ControllingCompany, m.PlayerCompanies[0] = h.Owner, h.Owner // the diag plays as it (canRefit: a player's)
+		m.PlayAs(h.Owner) // the diag plays as it (canRefit: a player's)
 		c := &sim.Cmd{Company: h.Owner, Objects: g.r.ObjMgr}
 		for id, ob := range g.r.ObjMgr.Vehicles {
 			var nh uint16
@@ -322,7 +322,7 @@ func (g *Game) diagRouteAdd(v string) {
 	trains, _ := m.Trains()
 	for _, tr := range trains {
 		if h := m.Entities[tr.Head]; h.TileX != -1 && h.SizeOfOrderTable > 1 {
-			m.ControllingCompany = h.Owner // the diag plays as the train's company (the title map's are AI)
+			m.PlayAs(h.Owner) // the diag plays as the train's company (the title map's are AI)
 			g.openVehicleWindow(h.ID, 4)
 			log.Printf("[Diag] route tool on: %v (company %d)", g.routeTool, h.Owner)
 			g.w.CentreOnVehicle(h.ID) // its stations in view
@@ -369,7 +369,7 @@ func (g *Game) diagPlaneGhost() {
 		log.Printf("[Diag] planeghost: no airport or aircraft object")
 	} else {
 		st := m.StationNames[sid]
-		m.ControllingCompany = st.Owner
+		m.PlayAs(st.Owner)
 		g.inTitleScreen = false
 		g.w.CenterOn(fmt.Sprintf("tile:%d,%d", int(st.AirportStartPos[0])/32+2, int(st.AirportStartPos[1])/32+2))
 		var head uint16
@@ -476,7 +476,7 @@ func (g *Game) diagShipSail() {
 				st.Tiles[st.TileSize] = [3]int16{int16(dk[0]), int16(dk[1]), int16(dk[2])}
 				st.TileSize++
 			}
-			m.ControllingCompany = company
+			m.PlayAs(company)
 			g.inTitleScreen = false
 			own := &sim.Cmd{Company: company, Objects: om}
 			var head uint16
@@ -517,7 +517,7 @@ func (g *Game) diagShipGhost() {
 	if shipObj == 0xFFFF || company == 0xFF || len(om.DockObjects) == 0 || om.DockObjects[0] == nil {
 		log.Printf("[Diag] shipghost: no ship object, company station or dock object")
 	} else {
-		m.ControllingCompany = company
+		m.PlayAs(company)
 		g.inTitleScreen = false
 		d := om.DockObjects[0]
 		ox, oy := sim.RotateOffset(d.BoatPosition[0], d.BoatPosition[1], 0)
@@ -588,7 +588,7 @@ func (g *Game) diagRoadGhost() {
 		if _, ok := m.VehiclePickup(&sim.Cmd{Company: h.Owner, Objects: g.r.ObjMgr}, sim.CmdApply, h.ID); !ok {
 			continue
 		}
-		m.ControllingCompany = h.Owner
+		m.PlayAs(h.Owner)
 		g.inTitleScreen = false // windows draw over the title world
 		g.w.CenterOn(fmt.Sprintf("tile:%d,%d", v2.TileX/32, v2.TileY/32))
 		g.openVehicleWindow(h.ID, 1)
@@ -623,8 +623,8 @@ func (g *Game) diagExpress() {
 	trains, _ := m.Trains()
 	for _, tr := range trains {
 		if h := m.Entities[tr.Head]; h.TileX != -1 {
-			m.ControllingCompany = h.Owner // DIAGNOSTIC ONLY: play as its owner
-			g.inTitleScreen = false        // DIAGNOSTIC ONLY: draw windows over the title world (it stops cycling maps)
+			m.PlayAs(h.Owner)       // DIAGNOSTIC ONLY: play as its owner
+			g.inTitleScreen = false // DIAGNOSTIC ONLY: draw windows over the title world (it stops cycling maps)
 			g.openVehicleWindow(h.ID, 4)
 			log.Printf("[Diag] train %d express before: %v", h.ID, g.frontVehicleWin().Express)
 			lw := ui.VehicleRouteLayout(g.frontVehicleWin().W, g.frontVehicleWin().H, g.frontVehicleWin().State.HiddenTabs, false)
@@ -690,7 +690,7 @@ func (g *Game) diagBuyPlace(v string) {
 				continue
 			}
 			log.Printf("[Diag] lifted train %d of company %d at tile %d,%d; controlling company %d → %d", h.ID, h.Owner, v2.TileX/32, v2.TileY/32, m.ControllingCompany, h.Owner)
-			m.ControllingCompany = h.Owner
+			m.PlayAs(h.Owner)
 			m.Companies[h.Owner].Cash += 10_000_000 // diagnostic: the title map's companies are nearly broke
 			g.w.CenterOn(fmt.Sprintf("tile:%d,%d", v2.TileX/32, v2.TileY/32))
 			break

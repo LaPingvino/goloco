@@ -451,6 +451,8 @@ func (m *Map) DockPlacementAt(x, y int32, typ uint8, om *objects.ObjectManager) 
 // obsolete last airport forgotten; with none, the first available airport —
 // kept only when the player has an air vehicle unlocked; the same for docks
 // and water vehicles (as upstream, the dock isn't checked for obsolescence).
+// Upstream's player (playerCompanies[0]) is this screen's company: the two
+// options are its Choices (view.go).
 func (m *Map) UpdateAvailableAirportAndDockOptions(om *objects.ObjectManager) {
 	if om == nil {
 		return

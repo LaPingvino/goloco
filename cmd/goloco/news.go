@@ -203,7 +203,7 @@ func messageDate(day uint32) string {
 func (g *Game) fillTicker(t *ui.NewsTicker) {
 	if e := g.w.Map.Message(g.w.Map.ActiveMessageIndex); e != nil {
 		t.General = e.Descriptor().Flags&sim.MsgFlagIsGeneralNews != 0
-		t.Text = ui.FromLocoBytes(e.Text)
+		t.Text = ui.FromLocoBytes(g.w.Map.ViewedText(e, g.r.ObjMgr)) // this screen's wording (sim.ViewedType)
 	}
 }
 
@@ -219,7 +219,7 @@ func (g *Game) fillNews(w *ui.NewsWindow) {
 	d := e.Descriptor()
 	w.Year, _, _ = uilayout.CalcDate(e.Date)
 	w.Date = messageDate(e.Date)
-	w.Text = ui.FromLocoBytes(e.Text)
+	w.Text = ui.FromLocoBytes(m.ViewedText(e, g.r.ObjMgr)) // this screen's wording (sim.ViewedType)
 	w.HasSecond = d.Flags&sim.MsgFlagHasSecondItem != 0
 	w.PreviewFrame = g.previewFrame
 	for i := range w.Subjects {
@@ -362,15 +362,26 @@ func (g *Game) openMessagesWindow() {
 		}
 		g.syncScreen()
 		w = ui.NewMessagesWindow(g.sw, tc, wc)
+		var shown []int // row → message: another seat's own news isn't this screen's (sim.ViewedType)
 		w.Rows = func() []ui.MessageRow {
-			msgs := g.w.Map.Messages
-			rows := make([]ui.MessageRow, len(msgs))
-			for i := range msgs {
-				rows[i] = ui.MessageRow{Date: messageDate(msgs[i].Date), Text: ui.FromLocoBytes(msgs[i].Text)}
+			m := &g.w.Map
+			rows := make([]ui.MessageRow, 0, len(m.Messages))
+			shown = shown[:0]
+			for i := range m.Messages {
+				e := &m.Messages[i]
+				if _, ok := m.ViewedType(e); !ok {
+					continue
+				}
+				shown = append(shown, i)
+				rows = append(rows, ui.MessageRow{Date: messageDate(e.Date), Text: ui.FromLocoBytes(m.ViewedText(e, g.r.ObjMgr))})
 			}
 			return rows
 		}
-		w.OnRow = g.selectMessage
+		w.OnRow = func(row int) {
+			if row >= 0 && row < len(shown) {
+				g.selectMessage(shown[row])
+			}
+		}
 		w.OpenDropdown = func(d *ui.DropdownMenu) { g.dropdown = d }
 		w.OnSetting = func(criticality, value int) { // onDropdown
 			if criticality >= 0 && criticality < len(g.newsSettings) && value >= 0 && value < len(newsSettingNames) {

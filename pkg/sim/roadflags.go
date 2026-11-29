@@ -171,9 +171,11 @@ func (m *Map) companyAvailableRailTracks(company uint8, om *objects.ObjectManage
 // UpdatePlayerInfrastructureOptions is CompanyManager's
 // updatePlayerInfrastructureOptions: the toolbar's last road (the last track
 // type option as a road, else the player's first available road) and last
-// railroad (the first available rail track), 0xFF none.
+// railroad (the first available rail track), 0xFF none. Upstream's player
+// company (playerCompanies[0]) is this screen's here: the options are its
+// Choices (view.go).
 func (m *Map) UpdatePlayerInfrastructureOptions(om *objects.ObjectManager) {
-	pc := m.PlayerCompanies[0]
+	pc := m.ControllingCompany
 	road := m.LastTrackTypeOption | 1<<7
 	if road == 0xFF {
 		road = 0xFF

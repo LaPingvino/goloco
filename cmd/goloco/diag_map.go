@@ -152,7 +152,7 @@ func (g *Game) diagStationTool(v string) {
 						continue
 					}
 					g.inTitleScreen = false
-					m.ControllingCompany = tr.Owner
+					m.PlayAs(tr.Owner)
 					g.buildMode, g.consTab, g.buildObjID = buildModeTrack, 1, int(tr.TrackObjectID)
 					g.w.CenterOn(fmt.Sprintf("tile:%d,%d", x, y))
 					sx, sy := g.w.TileToScreenPx(x, y)
@@ -289,7 +289,7 @@ func (g *Game) diagDockTool(v string) {
 	m := &g.w.Map
 	for i := range m.StationNames {
 		if m.StationNames[i].Name != 0xFFFF {
-			m.ControllingCompany = m.StationNames[i].Owner
+			m.PlayAs(m.StationNames[i].Owner)
 			break
 		}
 	}
@@ -341,7 +341,7 @@ func (g *Game) diagPortMenu() {
 		g.dropdown = nil
 		for i := range g.w.Map.StationNames {
 			if g.w.Map.StationNames[i].Name != 0xFFFF {
-				g.w.Map.ControllingCompany = g.w.Map.StationNames[i].Owner
+				g.w.Map.PlayAs(g.w.Map.StationNames[i].Owner)
 				break
 			}
 		}
