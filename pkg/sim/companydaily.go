@@ -65,8 +65,8 @@ func (m *Map) companyUpdateDaily(id int, om *objects.ObjectManager) {
 	if m.IsPlayerCompany(id) {
 		m.companyUpdateDailyPlayer(id, om)
 	}
-	if id == int(m.ControllingCompany) {
-		m.updateLoanAutorepay(id) // updateDailyControllingPlayer
+	if m.IsPlayerCompany(id) {
+		m.updateLoanAutorepay(id) // updateDailyControllingPlayer: every seat's (view.go), upstream's controlling company
 	}
 }
 

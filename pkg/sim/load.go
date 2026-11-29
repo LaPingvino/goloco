@@ -204,7 +204,7 @@ func (m *Map) UpdateLoadCargo(tr Train, om *objects.ObjectManager) bool {
 							m.BeginLoading(tr)
 							return true
 						}
-						if head.Owner == m.ControllingCompany {
+						if m.IsPlayerCompany(int(head.Owner)) { // upstream getControllingId: a seat's (view.go)
 							m.PostMessage(om, MsgCantWaitForFullLoad, head.Owner, head.ID, head.StationID, 0xFFFF)
 						}
 						cantWait = true

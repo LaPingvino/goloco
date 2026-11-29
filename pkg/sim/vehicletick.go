@@ -86,12 +86,12 @@ func (m *Map) UpdateVehicles(om *objects.ObjectManager) {
 // VehicleManager, StationManager, EffectsManager, CompanyManager (goloco's
 // AIs: companyai.go), AnimationManager.
 func (m *Map) updateManagers(om *objects.ObjectManager) {
-	m.UpdateTowns(om)                                 // TownManager::update (towngrowroad.go)
-	m.industriesUpdate(om)                            // IndustryManager::update: the farm tiles (industryfarm.go)
-	defer m.UpdateAnimations(om)                      // AnimationManager::update: after the vehicles (tickLogic's order)
-	defer m.companiesTick(om)                         // CompanyManager::tick: after the effects, before the animations
-	defer m.UpdateEffects(om, int(m.CurrentRotation)) // EffectsManager::update: after the stations
-	defer m.stationsUpdate(om)                        // StationManager::update: after the vehicles, before the animations (defers run last-first)
+	m.UpdateTowns(om)            // TownManager::update (towngrowroad.go)
+	m.industriesUpdate(om)       // IndustryManager::update: the farm tiles (industryfarm.go)
+	defer m.UpdateAnimations(om) // AnimationManager::update: after the vehicles (tickLogic's order)
+	defer m.companiesTick(om)    // CompanyManager::tick: after the effects, before the animations
+	defer m.UpdateEffects(om)    // EffectsManager::update: after the stations
+	defer m.stationsUpdate(om)   // StationManager::update: after the vehicles, before the animations (defers run last-first)
 	trains, err := m.Trains()
 	if err != nil {
 		return
@@ -179,7 +179,7 @@ func (m *Map) updateTrain(tr Train, om *objects.ObjectManager) {
 	cars := m.CarPhysicsOf(tr, om)
 	sp := Vehicle2Speed{CurrentSpeed: v2.CurrentSpeed, MotorState: v2.MotorState}
 	sp.UpdateSpeed(v1.TargetSpeed, head.VehicleFlags, head.ManualPower, v2.TotalPower, v2.TotalWeight, v2.Var73&1 != 0, cars)
-	if sp.SlippedToAHalt && head.Owner == m.ControllingCompany {
+	if sp.SlippedToAHalt && m.IsPlayerCompany(int(head.Owner)) { // upstream getControllingId: a seat's (view.go)
 		m.PostMessage(om, MsgVehicleSlipped, head.Owner, head.ID, 0xFFFF, 0xFFFF)
 	}
 	for ci, car := range tr.Cars {

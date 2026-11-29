@@ -31,7 +31,15 @@ type MoneyEffect struct {
 	MoveDelay    uint8
 	Wiggle       uint8
 	Raw          []byte // the entity slot as a save held it (nil: made in play)
+	// Command: a command's cost (DoCommandFor), shown on its company's
+	// screen only — upstream makes those for the controlling company
+	// alone. Not saved (a loaded effect shows on every screen).
+	Command bool
 }
+
+// ShownTo is whether the effect is drawn on the screen of the company that
+// plays viewer: all but another seat's command costs (DoCommandFor).
+func (e *MoneyEffect) ShownTo(viewer uint8) bool { return !e.Command || e.Company == viewer }
 
 // moneyWiggle is _wiggleAmounts (0x004FADD0): the drift per viewport
 // rotation.
@@ -85,17 +93,23 @@ func (m *Map) CreateMoneyEffect(x, y, z int32, company uint8, amount int32) (uin
 // income — spent as −profit — "+ £…"). PARTIAL: an unset location
 // (Location::null: the main viewport's centre) is skipped — the sim has no
 // viewport.
-func (m *Map) SpendMoneyEffect(x, y, z int32, company uint8, amount int32) {
+func (m *Map) SpendMoneyEffect(x, y, z int32, company uint8, amount int32) (uint16, bool) {
 	if x == -32768 {
-		return
+		return 0, false
 	}
-	m.CreateMoneyEffect(x, y, z+10, company, -amount)
+	return m.CreateMoneyEffect(x, y, z+10, company, -amount)
 }
 
-// updateMoneyEffect is MoneyEffect::update (0x0044063E) for one effect;
-// rotation is the main viewport's (WindowManager::getCurrentRotation).
-// false: it ended and was freed.
-func (m *Map) updateMoneyEffect(id uint16, e *MoneyEffect, rotation int) bool {
+// updateMoneyEffect is MoneyEffect::update (0x0044063E) for one effect.
+// Upstream nudges it by _wiggleAmounts at the main viewport's rotation
+// (WindowManager::getCurrentRotation), so it drifts up-left on that screen;
+// that would put each peer's effect elsewhere. Here it moves at rotation
+// 0's nudge and the painter adds the rest at its own rotation (Drift): the
+// same on screen while the view keeps its rotation. A turn mid-flight
+// shifts the whole drift at once (upstream's keeps the part before), and a
+// save holds the rotation-0 position. false: it ended and was freed.
+func (m *Map) updateMoneyEffect(id uint16, e *MoneyEffect) bool {
+	const rotation = 0
 	if e.SubType == effectTypeWindowCurrency {
 		if e.Wiggle == 0 {
 			e.Wiggle = 21
@@ -134,6 +148,20 @@ func (m *Map) updateMoneyEffect(id uint16, e *MoneyEffect, rotation int) bool {
 	return true
 }
 
+// Drift is the effect's offset on a screen at rotation from where the
+// simulation moved it (updateMoneyEffect's rotation-0 nudges): each nudge
+// so far at that rotation's _wiggleAmounts instead. One nudge per two
+// frames (windowCurrency: on the even frames) or per NumMovements
+// (redGreen).
+func (e *MoneyEffect) Drift(rotation uint8) (dx, dy int32) {
+	moves := int32(e.NumMovements)
+	if e.SubType == effectTypeWindowCurrency {
+		moves = (int32(e.Frame) + 1) / 2
+	}
+	d, d0 := moneyWiggle[rotation&3], moneyWiggle[0]
+	return (d[0] - d0[0]) * moves, (d[1] - d0[1]) * moves
+}
+
 func (m *Map) freeMoneyEffect(id uint16) {
 	delete(m.MoneyEffects, id)
 	if m.EntityLists != nil {
@@ -144,8 +172,9 @@ func (m *Map) freeMoneyEffect(id uint16) {
 // UpdateEffects is EffectsManager::update (0x004402F4): the misc list walked
 // from its head, each entity's next taken as it is reached (ListIterator), so
 // an effect freed by its update doesn't end the walk; money effects and the
-// crash effects (effect.go). rotation is the main viewport's.
-func (m *Map) UpdateEffects(om *objects.ObjectManager, rotation int) {
+// crash effects (effect.go). None of it depends on a view (the money
+// effects' drift is the painter's: Drift).
+func (m *Map) UpdateEffects(om *objects.ObjectManager) {
 	if len(m.MoneyEffects)+len(m.Effects) == 0 || m.EntityLists == nil {
 		return
 	}
@@ -153,7 +182,7 @@ func (m *Map) UpdateEffects(om *objects.ObjectManager, rotation int) {
 	for id := l.Heads[EntityListMisc]; id != entityIDNull; {
 		next := l.Links[id].Next
 		if e := m.MoneyEffects[id]; e != nil {
-			m.updateMoneyEffect(id, e, rotation)
+			m.updateMoneyEffect(id, e)
 		} else if e := m.Effects[id]; e != nil {
 			m.updateEffect(om, id, e)
 		}

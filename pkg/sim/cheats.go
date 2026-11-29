@@ -41,18 +41,23 @@ func (m *Map) Cheat(c *Cmd, flags uint8, sub CheatCommand, p1, p2, p3 int32) (in
 	switch sub {
 	case CheatAcquireAssets:
 		m.cheatAcquireAssets(c.Company, uint8(p1), c.Objects)
+	// Upstream's addCash, clearLoan (getPlayerCompany), companyRatings and
+	// switchCompany (getControllingId) act on the local player; a command
+	// runs on every peer, so here on the company that issued it
+	// (getUpdatingCompanyId, as the other cheats): the same in single
+	// player, where only the player issues commands (view.go).
 	case CheatAddCash:
-		if pc := int(m.PlayerCompanies[0]); pc < len(m.Companies) {
+		if pc := int(c.Company); pc < len(m.Companies) {
 			m.Companies[pc].Cash += int64(p1)
 		}
 	case CheatClearLoan:
-		if pc := int(m.PlayerCompanies[0]); pc < len(m.Companies) {
+		if pc := int(c.Company); pc < len(m.Companies) {
 			m.Companies[pc].CurrentLoan = 0
 		}
 	case CheatCompanyRatings:
-		m.cheatCompanyRatings(p1 != 0, p2)
+		m.cheatCompanyRatings(c.Company, p1 != 0, p2)
 	case CheatSwitchCompany:
-		m.cheatSwitchCompany(uint8(p1))
+		m.cheatSwitchCompany(c.Company, uint8(p1))
 	case CheatToggleBankruptcy:
 		if int(p1) < len(m.CompanyFaces) {
 			m.CompanyFaces[p1].ChallengeFlags ^= companyFlagBankrupt
@@ -158,8 +163,7 @@ func (m *Map) resetVehicleColour(i int, company uint8, om *objects.ObjectManager
 // upstream tests with "companiesWithRating &= bit", which also clears the
 // other companies' bits; kept — the rating set to value × 1000 (absolute) or
 // scaled by 1 + 1 / value around −1000, clamped to ±1000.
-func (m *Map) cheatCompanyRatings(absolute bool, value int32) {
-	id := m.ControllingCompany
+func (m *Map) cheatCompanyRatings(id uint8, absolute bool, value int32) {
 	for i := range m.Towns {
 		tw := &m.Towns[i]
 		tw.CompaniesWithRating &= 1 << id
@@ -178,19 +182,26 @@ func (m *Map) cheatCompanyRatings(absolute bool, value int32) {
 	}
 }
 
-// cheatSwitchCompany: control passes to the target; when the other player
-// has it, the two swap.
-func (m *Map) cheatSwitchCompany(target uint8) {
-	ours, other := m.PlayerCompanies[0], m.PlayerCompanies[1]
+// cheatSwitchCompany: the issuing company's seat passes to the target; when
+// the other seat has it, the two swap. The screen that played the issuer
+// plays the target (upstream: setControllingId), the others keep theirs.
+func (m *Map) cheatSwitchCompany(issuer, target uint8) {
+	k := 0 // the issuer's seat (single player: 0, the controlling company)
+	if m.PlayerCompanies[1] == issuer && m.PlayerCompanies[0] != issuer {
+		k = 1
+	}
+	ours, other := m.PlayerCompanies[k], m.PlayerCompanies[1-k]
 	if target == ours {
 		return
 	}
 	if target == other {
-		m.PlayerCompanies[0], m.PlayerCompanies[1] = other, ours
+		m.PlayerCompanies[k], m.PlayerCompanies[1-k] = other, ours
 	} else {
-		m.PlayerCompanies[0] = target
+		m.PlayerCompanies[k] = target
 	}
-	m.ControllingCompany = m.PlayerCompanies[0]
+	if m.ControllingCompany == ours || m.ControllingCompany == issuer {
+		m.ControllingCompany = m.PlayerCompanies[k]
+	}
 }
 
 // cheatVehicleReliability: each of our trains' vehicle 2 takes the

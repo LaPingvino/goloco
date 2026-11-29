@@ -161,7 +161,7 @@ func (m *Map) companiesUpdateMonthly1(om *objects.ObjectManager) {
 		face.Performance = perf
 		if rating := uint8(min(9, perf/100)); rating > c.CurrentRating { // performanceToRating
 			c.CurrentRating = rating
-			if uint8(id) == m.ControllingCompany {
+			if m.IsPlayerCompany(id) { // upstream getControllingId: a seat's (view.go)
 				m.PostMessage(nil, MsgCompanyPromoted, 0xFF, uint16(id), uint16(rating), 0xFFFF)
 			}
 		}
@@ -192,7 +192,7 @@ func (m *Map) companiesUpdateMonthly1(om *objects.ObjectManager) {
 				c.NumMonthsInTheRed++
 				if c.NumMonthsInTheRed == 9 {
 					msg := MsgBankruptcyDeclaredCompetitor
-					if uint8(id) == m.ControllingCompany {
+					if m.IsPlayerCompany(id) { // upstream getControllingId: a seat's (view.go)
 						msg = MsgBankruptcyDeclared
 					}
 					m.PostMessage(nil, msg, uint8(id), uint16(id), 0xFFFF, 0xFFFF) // the text needs no objects
@@ -203,7 +203,7 @@ func (m *Map) companiesUpdateMonthly1(om *objects.ObjectManager) {
 					m.companyEmotionEvent(id, emotionDejected)
 					m.stopAllCompanyVehicles(uint8(id), om)
 				}
-				if uint8(id) == m.ControllingCompany {
+				if m.IsPlayerCompany(id) { // upstream getControllingId: a seat's (view.go)
 					switch c.NumMonthsInTheRed {
 					case 3:
 						m.PostMessage(nil, MsgBankruptcyWarning6MonthsRemaining, uint8(id), uint16(id), 0xFFFF, 0xFFFF)

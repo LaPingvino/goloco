@@ -357,8 +357,14 @@ func (m *Map) DoCommandFor(c *Cmd, flags uint8, expenditure uint8, run func(flag
 	cost = min(cost, cost2)
 	if flags&CmdNoPayment == 0 {
 		m.ApplyPaymentToCompany(c.Company, cost, expenditure)
-		if cost != 0 && c.Company == m.ControllingCompany && c.Pos != nil { // the flying cost text
-			m.SpendMoneyEffect(c.Pos[0], c.Pos[1], c.Pos[2]+24, c.Company, cost)
+		// The flying cost text: upstream's for the controlling company
+		// (GameCommands.cpp loc_4313C6). Made for every seat's command, so
+		// every peer holds the same entities, and drawn only on the screen
+		// of the seat that paid (MoneyEffect.Command; view.go).
+		if cost != 0 && m.IsPlayerCompany(int(c.Company)) && c.Pos != nil {
+			if id, ok := m.SpendMoneyEffect(c.Pos[0], c.Pos[1], c.Pos[2]+24, c.Company, cost); ok {
+				m.MoneyEffects[id].Command = true
+			}
 		}
 	}
 	return cost, true

@@ -179,7 +179,7 @@ func (s *State) ExportScenario() *scenario.Scenario {
 	sc.Companies, sc.Industries, sc.FreedIndustries = m.Companies, m.Industries, m.freedIndustries
 	sc.CurrentDay = m.CurrentDay
 	sc.CompanyNames, sc.CompanyFaces = m.CompanyNames, m.CompanyFaces
-	sc.ControllingCompany = m.ControllingCompany
+	sc.ControllingCompany = m.PlayerCompanies[0] // playerCompanies[0]: the first seat, not this screen's company (view.go)
 	sc.TrafficHandedness = m.TrafficHandedness
 	sc.LastRailroadOption, sc.LastRoadOption, sc.LastTrackTypeOption = m.LastRailroadOption, m.LastRoadOption, m.LastTrackTypeOption
 	sc.LastBuildVehiclesOption, sc.LastVehicleType = m.LastBuildVehiclesOption, m.LastVehicleType

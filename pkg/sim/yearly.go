@@ -72,7 +72,7 @@ func (m *Map) updateYearly2(om *objects.ObjectManager) {
 				}
 				m.UnlockedVehicles[id][vid/32] |= 1 << (vid % 32)
 				m.Companies[id].AvailableVehicles = m.availableVehicleTypes(id, om)
-				if uint8(id) != m.ControllingCompany || v.Flags&vehicleFlagQuietInvention != 0 {
+				if uint8(id) != m.PlayerCompanies[0] || v.Flags&vehicleFlagQuietInvention != 0 { // upstream getControllingId: the first seat's (one message, no company: view.go)
 					continue
 				}
 				m.PostMessage(om, MsgNewVehicle, 0xFF, uint16(vid), 0xFFFF, 0xFFFF)

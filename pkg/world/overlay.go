@@ -194,7 +194,7 @@ func (w *World) drawMoneyEffects(screen *ebiten.Image) {
 	l := w.Map.EntityLists
 	for id := l.Heads[sim.EntityListMisc]; id != 0xFFFF; id = l.Links[id].Next {
 		e := w.Map.MoneyEffects[id]
-		if e == nil || e.SubType != 2 {
+		if e == nil || e.SubType != 2 || !e.ShownTo(w.Map.ControllingCompany) {
 			continue
 		}
 		amount := int64(e.Amount)
@@ -203,7 +203,8 @@ func (w *World) drawMoneyEffects(screen *ebiten.Image) {
 			text = "- " + ui.FormatCurrency(-amount)
 		}
 		offsetX := -ui.MeasureTextFont(text, ui.G1FontMediumBold) / 2
-		vx, vy := w.gameToView(int(e.X), int(e.Y), int(e.Z))
+		dx, dy := e.Drift(w.Rotation()) // the nudges at this view's rotation (sim updateMoneyEffect)
+		vx, vy := w.gameToView(int(e.X+dx), int(e.Y+dy), int(e.Z))
 		sx := (vx+offsetX)>>z - int(w.camX)>>z
 		sy := vy>>z - int(w.camY)>>z
 		colour := 0

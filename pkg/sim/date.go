@@ -137,16 +137,25 @@ func (m *Map) evaluateChallengeProgress(id int, om *objects.ObjectManager) {
 	switch m.Companies[id].ChallengeProgress {
 	case 100:
 		m.CompanyFaces[id].ChallengeFlags |= companyFlagChallengeCompleted
-		if uint8(id) == m.ControllingCompany {
-			if s := int(m.PlayerCompanies[1]); s != companyIDNull && s < len(m.CompanyFaces) {
-				m.CompanyFaces[s].ChallengeFlags |= companyFlagChallengeBeaten
+		// Upstream asks getControllingId; here the seats (view.go): a seat
+		// that completes beats the other seat, anyone else beats the seats.
+		// Single player (one seat, the controlling company) is the same.
+		// Which seat's screen reads "Congratulations" or "beaten" is the
+		// news window's to say (LOOP.md MULTIPLAYER (b)).
+		if m.IsPlayerCompany(id) {
+			for _, s := range m.PlayerCompanies {
+				if s := int(s); s != id && s != companyIDNull && s < len(m.CompanyFaces) {
+					m.CompanyFaces[s].ChallengeFlags |= companyFlagChallengeBeaten
+				}
 			}
 			m.PostMessage(om, MsgCongratulationsCompleted, uint8(id), uint16(id), 0xFFFF, 0xFFFF)
 			m.companyEmotionEvent(id, emotionHappy)
 			m.updateOwnerEmotion(id)
 		} else {
-			if c := int(m.ControllingCompany); c != companyIDNull && c < len(m.CompanyFaces) {
-				m.CompanyFaces[c].ChallengeFlags |= companyFlagChallengeBeaten
+			for _, c := range m.PlayerCompanies {
+				if c := int(c); c != companyIDNull && c < len(m.CompanyFaces) {
+					m.CompanyFaces[c].ChallengeFlags |= companyFlagChallengeBeaten
+				}
 			}
 			m.PostMessage(om, MsgHaveBeenBeaten, uint8(id), uint16(id), 0xFFFF, 0xFFFF)
 			m.companyEmotionEvent(id, emotionSurprised)
@@ -155,7 +164,7 @@ func (m *Map) evaluateChallengeProgress(id int, om *objects.ObjectManager) {
 		m.ObjectiveCompletedInMonths = m.ObjectiveMonthsInChallenge
 	case 255:
 		m.CompanyFaces[id].ChallengeFlags |= companyFlagChallengeFailed
-		if uint8(id) == m.ControllingCompany {
+		if m.IsPlayerCompany(id) { // upstream getControllingId: a seat (view.go)
 			m.PostMessage(om, MsgFailedObjectives, uint8(id), uint16(id), 0xFFFF, 0xFFFF)
 			m.companyEmotionEvent(id, emotionDejected)
 			m.updateOwnerEmotion(id)

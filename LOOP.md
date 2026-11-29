@@ -281,8 +281,35 @@ verify it, commit, update this file (queue + one tick-log line), stop. Don't sta
 >       unpauseForCommand stays in the UI (doCommandForReal's commandRequiresUnpausingGame: item (b)/(c));
 >       results the UI reads at once (a bought head, a clone, an industry ghost id) come back only locally —
 >       the relay (c) must hand them back when the stamped command runs.
->    b. The view out of the sim (MULTIPLAYER.md §5): ControllingCompany's branches (money effects, PostMessage
->       audiences, news), Rng2 / waves out of the shared state and the hash, UpdateEffects' CurrentRotation.
+>    b. The view out of the sim (MULTIPLAYER.md §5). DONE 2026-11-29: sim.View (view.go, embedded in Map) holds what
+>       one screen owns — ControllingCompany, CurrentRotation, Rng2, Waves; the sim branches on the seats
+>       (PlayerCompanies / IsPlayerCompany) instead of ControllingCompany: loan autorepay, the challenge's beaten
+>       flags, the messages (slipped, can't wait, can't land, cargo accepted, promoted, bankruptcy, failed,
+>       congratulations; new vehicle: the first seat's), the cheats (add cash, clear loan, ratings, switch company:
+>       the issuing company's, the issuer's screen follows); a command's money effect is made for every seat and
+>       drawn on its own seat's screen only (MoneyEffect.Command / ShownTo); UpdateEffects takes no rotation (the
+>       money effects move at rotation 0's nudge, the painter adds the rest: MoneyEffect.Drift, proven equal to
+>       upstream's per rotation by TestMoneyEffectDrift); a save writes the first seat as playerCompanies[0].
+>       The hash covers the shared part only (scenario.SharedState: unkRng, the saved view, the wave table and
+>       the surfaces' wave flag, town / station label frames blanked). lockstep.View / Peer.SetView: a peer's own
+>       company, rotation and on-screen tiles, kept through a repair. TestViewOutOfSim: two peers with another
+>       company, rotation (turned mid-run), all tiles on screen vs none, one seed and hash over 3000 ticks and a
+>       repair (it parts at tick 100 on the old code). LEFT: (1) the construction ghosts are local but live in the
+>       hashed tile elements (and roadmods/trackmods' HasGhostMods test the viewer) — they need a local layer or a
+>       per-peer mask before (c)'s ghosts run on a live peer; (2) UI remnants in the GameState that the UI writes
+>       per screen: LastRailroad/Road/TrackType/BuildVehicles option, LastAirport/ShipPort
+>       (UpdateAvailableAirportAndDockOptions reads ControllingCompany), Construction, LastMapWindow,
+>       PickupDirection — out of the hash or made per seat; (3) the messages' display state (TimeActive,
+>       ActiveMessageIndex, OpenNews's SetActive by the viewer's news settings) is per screen — the hash leaves
+>       the whole message table out (0x13B6-0xB95A), so a message posted differently would not show: a hash of
+>       the messages' shared fields; (4) which seat's screen reads "Congratulations" / "have been beaten" /
+>       "bankruptcy declared" vs the competitor's: the news window's per viewer; (5) the diag tools still set
+>       ControllingCompany to "play as" a company — the branches above no longer follow it; (6) a save made at a
+>       rotation other than 0 with a money effect in flight (by OpenLoco, or goloco before this) holds the
+>       drifted position, and the painter adds its drift again after the load (visual, a popup's life). Checked:
+>       title.dat and all 45 scenarios load with the second seat empty and the controlling company in the first,
+>       so single player takes the same branches; the cheats come from playerCmd (the controlling company);
+>       a rotated money popup in a playthrough draws at the same pixels as before for the same effect frame.
 >    c. The relay: a small Go WebSocket relay (coder/websocket) on the VPS; authority = a peer; heartbeat with the tick
 >       allowance and the seeds; join = checkpoint + commands; pause on join. Then the lobby/seat UI (MULTIPLAYER.md §7
 >       items 1-3: seats, the join command, pausing).
@@ -2756,3 +2783,9 @@ annotate the windows already ported, then put the real figure in docs/STATUS.md.
   and the window path reports 0 for a refusal (the AI view keeps the price refused for want of cash).
   TestCommandKindsRoundTrip, TestUICommandsReplay (14 commands, the old closures vs DoCommand vs a wire replay:
   one hash). Unit 24 ok 0 FAIL, playthroughs 26/26. What stays outside a kind: item (a) LEFT.
+- 2026-11-29 (MULTIPLAYER (b)) — the view out of the shared sim: sim.View (ControllingCompany, CurrentRotation,
+  Rng2, Waves); the sim's ControllingCompany branches keyed on the seats; command money effects for every seat,
+  drawn on their own screen, the drift by rotation the painter's (TestMoneyEffectDrift); the state hash over
+  scenario.SharedState; lockstep Peer views kept through repairs; TestViewOutOfSim (two viewers, one hash).
+  What is left is listed under item (b). Unit 24 ok 0 FAIL, vet clean, playthroughs 26/26; a rotated money popup
+  checked against an origin/main build (same pixels per effect frame).

@@ -26,7 +26,7 @@ func (f *fakeNews) OpenNews(id uint16) {
 }
 
 func newsMap(types ...MessageType) (*Map, *fakeNews) {
-	m := &Map{ActiveMessageIndex: MessageIDNull, ControllingCompany: 0}
+	m := &Map{ActiveMessageIndex: MessageIDNull, View: View{ControllingCompany: 0}}
 	for _, t := range types {
 		m.Messages = append(m.Messages, Message{Type: t, CompanyID: 0})
 	}

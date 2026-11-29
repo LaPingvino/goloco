@@ -122,7 +122,7 @@ func TestCargoAcceptedMessage(t *testing.T) {
 	if id < 0 {
 		t.Skip("no station accepting cargo")
 	}
-	m.ControllingCompany = m.StationNames[id].Owner
+	m.PlayerCompanies[0], m.ControllingCompany = m.StationNames[id].Owner, m.StationNames[id].Owner // the owner in the seat (the messages go to seats: view.go)
 	m.StationNames[id].Cargo[cargo].Flags &^= cargoStatAccepted
 	n := len(m.Messages)
 	m.ScenarioTicks = uint32(id) // stationsUpdate runs station scenarioTicks & 0x3FF
@@ -270,11 +270,11 @@ func TestNewVehicleMessage(t *testing.T) {
 // declared bankrupt at 9, each with its company's name.
 func TestBankruptcyMessages(t *testing.T) {
 	m, om := loadDataMap(t, "title.dat")
-	// The controlling company owns no vehicles in the title save: control one that does.
+	// The player company owns no vehicles in the title save: seat one that does.
 	trains0, _ := m.Trains()
 	for _, tr := range trains0 {
 		if o := m.Entities[tr.Head].Owner; o != CompanyNeutral {
-			m.ControllingCompany = o
+			m.PlayerCompanies[0], m.ControllingCompany = o, o // in the seat (view.go)
 			break
 		}
 	}

@@ -11,6 +11,8 @@ import (
 // in the scenario (OpenLoco: Map/TileManager for tiles, Towns/TownManager,
 // Entities/EntityManager — state only, no drawing).
 type Map struct {
+	// View is this player's view of the game, not the game (view.go).
+	View
 	// Sounds are the sounds asked for since the game last took them (sounds.go).
 	Sounds []SoundEvent
 
@@ -31,9 +33,6 @@ type Map struct {
 	InvalidateEntity InvalidateEntity
 	// InvalidateTile: ViewportManager::invalidate(pos, …) (entitymove.go).
 	InvalidateTile InvalidateTile
-	// CurrentRotation is WindowManager::getCurrentRotation: the views' rotation,
-	// 0–3 (viewrotation.go).
-	CurrentRotation  uint8
 	Width, Height    int
 	Tiles            [][]Tile        // [y][x]
 	Towns            []scenario.Town // parsed town records
@@ -63,7 +62,6 @@ type Map struct {
 	RoadAnyTypeCompatible uint32    // GameState roadObjectIdIsAnyRoadTypeCompatible
 	RoadUsableByAll       uint32    // GameState roadObjectIdIsUsableByAllCompanies
 	Rng1                  core.Prng // GameState rng (gPrng1), from the save
-	Rng2                  core.Prng // GameState unkRng (gPrng2: waves, sound frequencies), from the save
 	// companyAIs is each company's goloco AI (companyai.go), nil none; saved
 	// in goloco's own chunk (companyai_save.go).
 	companyAIs            [companyMaxCount]*companyAI
@@ -82,7 +80,6 @@ type Map struct {
 	vehicleMangled113623B uint8                     // VehicleHead.cpp module static _vehicleMangled_113623B (sub_4ACEF1)
 	CurrentDay            uint32                    // GameState general.currentDay
 	CompanyNames          []uint16                  // company slot → name StringId
-	ControllingCompany    uint8                     // playerCompanies[0] (getControllingId)
 
 	// tileUpdateX/Y is GameState tileUpdateStartLocation in tiles: the tile
 	// loop's start offset within its 16×16 block (UpdateTiles, wave.go). It

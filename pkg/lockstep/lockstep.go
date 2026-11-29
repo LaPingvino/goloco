@@ -64,17 +64,20 @@ func snapshot(s *sim.State) *scenario.S5File {
 }
 
 // hashFile is the state hash: FNV-1a over the game state (news text left
-// out), the tile elements and goloco's AI and text chunks.
+// out), the tile elements and goloco's AI and text chunks — the shared
+// part only (scenario.SharedState): what a peer's own view holds (gPrng2,
+// the waves, the name labels at its rotation, the saved view) peers may
+// hold apart. The checkpoint's save keeps it all.
 func hashFile(f *scenario.S5File) uint64 {
 	h := fnv.New64a()
-	gs := f.GameState
+	gs, tiles := scenario.SharedState(f.GameState, f.TileElements)
 	if len(gs) >= newsEnd {
 		h.Write(gs[:newsStart])
 		h.Write(gs[newsEnd:])
 	} else {
 		h.Write(gs)
 	}
-	h.Write(f.TileElements)
+	h.Write(tiles)
 	h.Write(f.GolocoAI)
 	h.Write(f.GolocoText)
 	return h.Sum64()
@@ -135,6 +138,37 @@ type Peer struct {
 	OnResult    func(c Stamped, r sim.AIResult)
 	Checkpoints []Checkpoint // oldest first, at most keepCheckpoints
 	Err         error        // the first command that failed to decode or came late
+	// View is this peer's own view (nil: the checkpoint's, nothing on
+	// screen): put back after every load, as a repair must not move it.
+	View *View
+}
+
+// View is what one peer looks at, which the others never see
+// (docs/MULTIPLAYER.md §5): the company it plays (ControllingCompany), the
+// main view's rotation (WindowManager::getCurrentRotation) and which tiles
+// its windows show (the tile loop's waves, gPrng2).
+type View struct {
+	Company  uint8
+	Rotation uint8
+	OnScreen func(tileX, tileY int) bool
+}
+
+// SetView gives the peer its view now and after every load.
+func (p *Peer) SetView(v View) {
+	p.View = &v
+	p.applyView()
+}
+
+func (p *Peer) applyView() {
+	if p.View == nil {
+		return
+	}
+	p.S.ControllingCompany = p.View.Company
+	var g1 sim.G1Raw
+	if p.om != nil {
+		g1, _ = p.om.G1File.(sim.G1Raw)
+	}
+	p.S.SetRotation(p.View.Rotation, g1)
 }
 
 const keepCheckpoints = 4
@@ -155,6 +189,7 @@ func (p *Peer) load(save []byte) error {
 	}
 	s.TickCommands = p.runTick
 	p.S = s
+	p.applyView()
 	return nil
 }
 
@@ -191,9 +226,15 @@ func (p *Peer) runTick(tick uint32) {
 	}
 }
 
-// Step is one game tick with no window (headless: no waves start, gPrng2 is
-// drawn for none).
-func (p *Peer) Step() { p.S.Tick(offScreen, p.om) }
+// Step is one game tick, the peer's view's tiles on screen (none without a
+// view: no waves start, gPrng2 is drawn for none).
+func (p *Peer) Step() {
+	onScreen := offScreen
+	if p.View != nil && p.View.OnScreen != nil {
+		onScreen = p.View.OnScreen
+	}
+	p.S.Tick(onScreen, p.om)
+}
 
 func offScreen(int, int) bool { return false }
 

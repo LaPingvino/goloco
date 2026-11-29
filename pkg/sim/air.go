@@ -295,7 +295,7 @@ func (m *Map) airplaneTakeEdge(tr Train, newEdge uint8, om *objects.ObjectManage
 	}
 	if v := m.aircraftObject(tr, om); v != nil && om.AirportObjects[el.ObjectID].Flags&compatibleAirportType(v) != 0 {
 		head.StationID = sid
-	} else if head.Owner == m.ControllingCompany {
+	} else if m.IsPlayerCompany(int(head.Owner)) { // upstream getControllingId: a seat's (view.go)
 		m.PostMessage(om, MsgUnableToLandAtAirport, head.Owner, head.ID, sid, 0xFFFF)
 	}
 }

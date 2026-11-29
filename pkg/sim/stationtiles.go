@@ -222,7 +222,7 @@ func (m *Map) stationsUpdate(om *objects.ObjectManager) (before, after uint32) {
 	}
 	accepted, s := m.CalcAcceptedCargo(id, om)
 	m.setAcceptance(st, accepted, &s, om)
-	if before != accepted && st.Owner == m.ControllingCompany {
+	if before != accepted && m.IsPlayerCompany(int(st.Owner)) { // upstream getControllingId: a seat's (view.go)
 		for c := range 32 { // kMaxCargoStats
 			was, now := before&(1<<c) != 0, accepted&(1<<c) != 0
 			if was && !now {

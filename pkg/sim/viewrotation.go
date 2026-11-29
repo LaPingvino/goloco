@@ -76,3 +76,12 @@ func (m *Map) UpdateLabels(g1 G1Raw) {
 		}
 	}
 }
+
+// SetRotation is the rotation's part in the map (Viewport::setRotation's
+// updates): the view's rotation, every entity's sprite bounds and every
+// name label for it (labels none without g1).
+func (m *Map) SetRotation(rotation uint8, g1 G1Raw) {
+	m.CurrentRotation = rotation & 3
+	m.UpdateSpatialIndex()
+	m.UpdateLabels(g1)
+}

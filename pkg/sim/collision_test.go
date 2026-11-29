@@ -128,7 +128,7 @@ func TestTrainCrash(t *testing.T) {
 	x0, y0 := m.Entities[bogie].PosX, m.Entities[bogie].PosY
 	for range 400 {
 		m.updateTrain(a, om)
-		m.UpdateEffects(om, 0)
+		m.UpdateEffects(om)
 	}
 	outlived := 0
 	for id := range m.Effects {

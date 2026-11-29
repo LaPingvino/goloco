@@ -198,14 +198,18 @@ What the sim must never depend on, and what this audit found:
 - **rng use outside the sim.**
   - gPrng2 (`Rng2`) is drawn by waves and sounds, which depend on what a window shows: `Tick(onScreen)`'s
     waves, `findWindowShowing`. It is left out of the seed check.
-  - It is still in the hash, because the save holds it. A real client's waves will differ, so Rng2 and the
-    wave table must leave the hash, and waves the shared state (LOOP.md).
-- **The local player inside the sim.**
-  - `ControllingCompany` is one value per game, and the sim branches on it in several places: `DoCommandFor`'s
-    money effect, the slipped-train and other `PostMessage` calls, and the news. Peers with different local
-    companies would diverge.
-  - Messages need a per-company audience instead of the controlling company, and money effects are non-sim.
-  - `UpdateEffects` takes `CurrentRotation`, the local view's rotation. It must not touch sim state.
+  - *Done 2026-11-29.* Rng2 and the wave table are in `sim.View` (one screen's); the hash leaves them out with
+    the surfaces' wave flag (`scenario.SharedState`). The save still holds them, as upstream's.
+- **The local player inside the sim.** *Done 2026-11-29* (`sim.View`, view.go):
+  - `ControllingCompany` is one screen's company. The sim branches on the seats (`PlayerCompanies`,
+    `IsPlayerCompany`), which every peer holds alike: loan autorepay, the challenge flags, the messages'
+    audiences, the cheats (the issuing company's).
+  - A command's money effect is made for every seat and drawn on that seat's screen only.
+  - `UpdateEffects` takes no rotation: money effects move at rotation 0's nudge and the painter adds the
+    rest at its own (`MoneyEffect.Drift`). Name labels' frames follow the rotation and are left out of the
+    hash; sprite bounds are never saved.
+  - Left (LOOP.md MULTIPLAYER (b)): construction ghosts in the shared tiles, the UI's last-option fields in
+    the GameState, the messages' display state, per-viewer news wording.
 - **Process globals.**
   - `sim.Config` (the Options window's settings) is shared state that must be equal on all peers: the
     authority's settings travel with the checkpoint.
