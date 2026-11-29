@@ -213,9 +213,28 @@ What the sim must never depend on, and what this audit found:
     construction ghosts never reach a save (removeGhostElements); what they leave on real elements
     (hasGhostMods, hasSignal / hasStation of a ghost's track, a ghost signal side) is masked. Each screen
     reads the seats' news as its own (`Map.ViewedType`).
-  - Left (LOOP.md MULTIPLAYER (b)): the industry and vehicle placement ghosts write shared records; the
-    eviction at 200 messages reads timeActive (MessageManager::post), so display state decides which
-    message goes.
+  - *Done 2026-11-29, ghost layer* (`pkg/sim` ghostlayer.go). The ghosts upstream keeps in shared records
+    are the View's:
+    - The Fund New Industries tool's industry: its record is `View.GhostIndustry` (id `GhostIndustryID`,
+      0xFE: no slot taken, no freed record written), its buildings' animations `View.GhostAnimations`
+      (updated with the shared list); its elements are ghost elements on the tiles, as the construction
+      ghosts'. Shared code that resolves an industry element skips ghost ones (the type-3 animation
+      update, `removeIndustryElement`); only a ghost command reaches the ghost id.
+    - The pickup tool's vehicle (rail, road, air, water): the place command runs as upstream's inside a
+      trial that puts the shared state back (the map's fields, entities, routings, stations, animations,
+      entity lists, and every tile reached through `TileAt`); the placed train is kept as a picture,
+      `View.VehicleGhost`, which the painter draws, the rotation re-poses and a repair keeps. The click
+      places for real through the place command (`PlaceVehicle`, and new `PlaceVehicleAir` /
+      `PlaceVehicleWater`); upstream's `convertGhost` is not used, as no other peer holds the ghost.
+    - The element count (`countElements`, the tree insert's `EntriesEnd`) leaves ghost elements out:
+      `generateTrees` stops by it.
+    - Deviations, all from the ghosts leaving the shared state: a ghost train holds no block (no signal
+      turns red at it, no train stops for it), isn't ticked, and counts in its company's value; the click
+      validates the placement again, so a place taken since is refused; a ghost industry neither keeps a
+      real one from being founded within its distance nor counts towards the 128; a save made with
+      either ghost up holds neither. Single player draws and plays the ghosts as before.
+  - Left (LOOP.md MULTIPLAYER (b)): the eviction at 200 messages reads timeActive (MessageManager::post),
+    so display state decides which message goes.
 - **Process globals.**
   - `sim.Config` (the Options window's settings) is shared state that must be equal on all peers: the
     authority's settings travel with the checkpoint.

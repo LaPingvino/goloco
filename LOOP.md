@@ -271,8 +271,8 @@ verify it, commit, update this file (queue + one tick-log line), stop. Don't sta
 >       TestCommandKindsRoundTrip (every kind, every field set, DeepEqual), TestUICommandsReplay (14 window
 >       commands on the title save: the old closures, Map.DoCommand and a peer replaying the recording off the wire
 >       end on one hash). LEFT, still direct calls outside a kind (wrapping them adds the query / funding pass
->       DoCommandFor does, a behaviour change to port per command): vehicle_pickup.go (pickup / place rail, water,
->       air, their ghosts, the start after placing), vehicle.go's running mode (287), refit (538), rename (570);
+>       DoCommandFor does, a behaviour change to port per command): vehicle_pickup.go (pickup rail, water, air, the
+>       start after placing; placing is PlaceVehicle / PlaceVehicleAir / PlaceVehicleWater since 2026-11-29), vehicle.go's running mode (287), refit (538), rename (570);
 >       PlaceTreeClusterFor (the tree tool's clusters); stationtool.go's station ghosts; the construction
 >       window's signal ghost (PlaceSignalGhost / RemoveSignalGhost) and track / road ghost removal; blueprints
 >       (pkg/sim blueprint.go, closures of several commands); the shunt cheat and the diag tools (diag_vehicle.go,
@@ -311,9 +311,25 @@ verify it, commit, update this file (queue + one tick-log line), stop. Don't sta
        news shown (UpdateNews); a message posted / typed / worded / dated otherwise parts the hash, timeActive and
        the active index don't. TestGhostsOutOfHash (ghosts up and removed: no shared byte differs; real ones do;
        on main's code it parts on 4 elements); TestSharedStateMasks; TestViewedType. Title save + 3000 ticks
-       exports byte-identical to main. LEFT: (1) ghosts that write shared records, not elements: the industry
-       tool's ghost (an industry slot, freedIndustries' record) and the vehicle placement ghosts (the real train
-       moved onto the track, flagged ghost) — they need a local layer before (c) runs them on a live peer; (2)
+       exports byte-identical to main. LEFT: (1) DONE 2026-11-29 (branch ghostlayer): the ghost layer (pkg/sim ghostlayer.go; MULTIPLAYER.md §5).
+       The industry tool's ghost: record View.GhostIndustry (id GhostIndustryID 0xFE, no slot, no freed record),
+       animations View.GhostAnimations, elements still ghost elements; shared code resolving industry elements
+       skips ghost ones (type-3 animation update, removeIndustryElement); only a ghost command reaches the id.
+       The pickup tool's ghosts (rail, road, air, water): the place command runs in a trial (Map.trial: the map's
+       fields, entities, routings, stations, animations, entity lists and every tile TileAt handed out put back),
+       the placed train kept as View.VehicleGhost (painted, re-posed on rotation, kept by a repair); the click
+       places for real through PlaceVehicle / new PlaceVehicleAir / PlaceVehicleWater (no convertGhost). The
+       element count (countElements, the tree insert's EntriesEnd) leaves ghosts out. Deviations (documented in
+       ghostlayer.go): a ghost train holds no block and isn't ticked, the vehicle counts in its company's value,
+       the click re-validates, a ghost industry doesn't block a real one's distance or count towards the 128, a
+       save holds neither ghost. Tests: TestVehicleGhostOutOfState (rail and road on the title save — it has no
+       aircraft or ships; the whole map reflect-compared with the ghost up and removed, hashes over 200 ticks, the
+       ghost posed as the real placement, upstream's ghost command seen to part the map), TestIndustryGhostOutOfState
+       (on main's code the ghost parts the shared state on 20 spots, also after removal), TestGhostsOutOfHash and
+       TestViewOutOfSim with both ghosts up (a train lifted for B's pickup tool, its ghost by its company's running
+       trains). Shots main vs branch (diag roadghost / planeghost / shipghost / new industryghost): each ghost
+       drawn the same, at the same place (the rest of the frame moves with the running game). Air and water
+       ghosts are seen in those shots, not in a test (no save with aircraft or ships to lift). (2)
        PostMessage's eviction at 200 messages prefers those already shown (timeActive ≠ 0, MessageManager::post):
        display state decides shared state — a desync once a game holds 200 messages (Questions for Joop); (3) a
        repair loads the authority's message display state (B's news may jump); (4) a save made at a rotation
@@ -2812,3 +2828,10 @@ annotate the windows already ported, then put the real figure in docs/STATUS.md.
   TestViewOutOfSim extended (ghosts, choices, news on B; message negatives). Single player: title + 3000 ticks
   byte-identical to main. Left (item (b)): industry / vehicle ghosts, the 200-message eviction (question), a
   repair's message display state, the rotated money-effect save. Unit 24 ok 0 FAIL, vet clean, playthroughs 26/26.
+- 2026-11-29 (MULTIPLAYER (b) LEFT (1): the ghost layer, branch ghostlayer) — the industry tool's ghost and the
+  pickup tool's ghosts no longer write shared records: View.GhostIndustry / GhostAnimations, and View.VehicleGhost
+  made by running the place command in a trial that puts the shared state back (pkg/sim ghostlayer.go); the click
+  places for real through PlaceVehicle / PlaceVehicleAir / PlaceVehicleWater; the element count leaves ghosts out.
+  TestVehicleGhostOutOfState, TestIndustryGhostOutOfState, TestGhostsOutOfHash and TestViewOutOfSim with both
+  ghosts; test-all, vet and the playthroughs green; diag shots main vs branch alike (new diag industryghost).
+  Next before (c): (2) the message eviction by display state (Questions for Joop), (3)/(4) as listed.

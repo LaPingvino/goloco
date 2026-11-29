@@ -40,6 +40,21 @@ func industryCargoBitSets(obj *objects.IndustryObject, om *objects.ObjectManager
 // needs), or no town is near; else allocateNewIndustry with the closest
 // town. ok false with the reason upstream sets as the error.
 func (m *Map) industryAllocateChecked(objID uint8, x, y int32, prng [2]uint32, om *objects.ObjectManager) (id uint8, reason string, ok bool) {
+	town, reason, ok := m.industryAllocationCheck(objID, x, y, om)
+	if !ok {
+		return 0, reason, false
+	}
+	id, ok = m.allocateNewIndustry(objID, x, y, prng, town)
+	if !ok {
+		return 0, "too_many_industries", false
+	}
+	return id, "", true
+}
+
+// industryAllocationCheck is sub_454C91's checks: the closest town's id, or
+// the reason it refuses. A ghost (ghostlayer.go) is checked so and then
+// made in the View, not a slot.
+func (m *Map) industryAllocationCheck(objID uint8, x, y int32, om *objects.ObjectManager) (town uint16, reason string, ok bool) {
 	obj := om.GetIndustryObjectByIndex(int(objID))
 	if obj == nil {
 		return 0, "no such industry object", false
@@ -64,11 +79,7 @@ func (m *Map) industryAllocateChecked(objID uint8, x, y int32, prng [2]uint32, o
 	if !found {
 		return 0, "town_must_be_built_nearby_first", false
 	}
-	id, ok = m.allocateNewIndustry(objID, x, y, prng, m.Towns[ti].ID)
-	if !ok {
-		return 0, "too_many_industries", false
-	}
-	return id, "", true
+	return m.Towns[ti].ID, "", true
 }
 
 // allocateNewIndustry is IndustryManager::allocateNewIndustry: the first
@@ -77,22 +88,8 @@ func (m *Map) industryAllocateChecked(objID uint8, x, y int32, prng [2]uint32, o
 // no stations, the histories one entry of 0 —, for the town; kept in slot
 // (id) order with the others. ok false: no free slot.
 func (m *Map) allocateNewIndustry(objID uint8, x, y int32, prng [2]uint32, town uint16) (uint8, bool) {
-	used := map[uint8]bool{}
-	for i := range m.Industries {
-		used[m.Industries[i].ID] = true
-	}
-	for id := 0; id < maxIndustries; id++ {
-		if used[uint8(id)] {
-			continue
-		}
-		ind := scenario.Industry{ID: uint8(id), Name: 0, ObjectID: objID, X: int16(x), Y: int16(y), Prng: prng,
-			UnderConstruction: 0, ProductionRate: 25, FoundingYear: m.CurrentYear, Town: town,
-			HistorySize: [2]uint8{1, 1}}
-		for c := range ind.ProducedStations {
-			for k := range ind.ProducedStations[c] {
-				ind.ProducedStations[c][k] = stationIDNull
-			}
-		}
+	if id, ok := m.freeIndustrySlot(); ok {
+		ind := m.newIndustry(id, objID, x, y, prng, town)
 		at := len(m.Industries)
 		for i := range m.Industries {
 			if m.Industries[i].ID > uint8(id) {
@@ -103,10 +100,37 @@ func (m *Map) allocateNewIndustry(objID uint8, x, y int32, prng [2]uint32, town 
 		m.Industries = append(m.Industries, scenario.Industry{})
 		copy(m.Industries[at+1:], m.Industries[at:])
 		m.Industries[at] = ind
-		m.industryTaken(uint8(id))
-		return uint8(id), true
+		m.industryTaken(id)
+		return id, true
 	}
 	return 0, false
+}
+
+// freeIndustrySlot is allocateNewIndustry's search: the first free slot.
+func (m *Map) freeIndustrySlot() (uint8, bool) {
+	used := map[uint8]bool{}
+	for i := range m.Industries {
+		used[m.Industries[i].ID] = true
+	}
+	for id := 0; id < maxIndustries; id++ {
+		if !used[uint8(id)] {
+			return uint8(id), true
+		}
+	}
+	return 0, false
+}
+
+// newIndustry is allocateNewIndustry's fresh record.
+func (m *Map) newIndustry(id, objID uint8, x, y int32, prng [2]uint32, town uint16) scenario.Industry {
+	ind := scenario.Industry{ID: id, Name: 0, ObjectID: objID, X: int16(x), Y: int16(y), Prng: prng,
+		UnderConstruction: 0, ProductionRate: 25, FoundingYear: m.CurrentYear, Town: town,
+		HistorySize: [2]uint8{1, 1}}
+	for c := range ind.ProducedStations {
+		for k := range ind.ProducedStations[c] {
+			ind.ProducedStations[c][k] = stationIDNull
+		}
+	}
+	return ind
 }
 
 // randomAvailableColour is getRandomAvailableColour (0x0045442A): one of the
@@ -136,7 +160,12 @@ func randomAvailableColour(p *core.Prng, obj *objects.IndustryObject) uint8 {
 // placed (its animation made, a ghost when asked) — with CmdApply; then the
 // tile added to the industry's list. ok false: refused.
 func (m *Map) placeIndustryBuilding(c *Cmd, id uint8, x, y int32, direction, buildingType, colour uint8, buildImmediate bool, flags uint8) (int32, bool) {
-	ind := m.industryByID(id)
+	return m.placeIndustryBuildingOf(c, m.industryByID(id), x, y, direction, buildingType, colour, buildImmediate, flags)
+}
+
+// placeIndustryBuildingOf is placeIndustryBuilding for the industry record
+// ind (a ghost's too: ghostlayer.go).
+func (m *Map) placeIndustryBuildingOf(c *Cmd, ind *scenario.Industry, x, y int32, direction, buildingType, colour uint8, buildImmediate bool, flags uint8) (int32, bool) {
 	if ind == nil || c.Objects == nil {
 		return 0, false
 	}
@@ -144,6 +173,7 @@ func (m *Map) placeIndustryBuilding(c *Cmd, id uint8, x, y int32, direction, bui
 	if obj == nil {
 		return 0, false
 	}
+	id := ind.ID
 	large := obj.BuildingSizeFlags&(1<<buildingType) != 0
 	footprint := buildingTileOffsets(large)
 	var highest uint8
@@ -273,16 +303,18 @@ func (m *Map) placeIndustryBuilding(c *Cmd, id uint8, x, y int32, direction, bui
 					}
 				}
 			}
-			m.CreateAnimation(3, px, py, highest)
+			if flags&CmdGhost != 0 { // the ghost's animations are the View's (ghostlayer.go)
+				m.createGhostAnimation(px, py, highest)
+			} else {
+				m.CreateAnimation(3, px, py, highest)
+			}
 		}
 	}
 	z := int16(highest) * 4
 	if large {
 		z |= -1 << 15 // bit 15: a 2×2 building
 	}
-	if ind = m.industryByID(id); ind != nil {
-		ind.Tiles = append(ind.Tiles, [3]int16{int16(x), int16(y), z})
-	}
+	ind.Tiles = append(ind.Tiles, [3]int16{int16(x), int16(y), z})
 	return cost, true
 }
 
@@ -320,20 +352,52 @@ var placementAttempts = [25][2]int32{{1, 0}, {3, -1}, {3, -1}, {3, -1}, {3, -1},
 // be placed, or on a query. A real one not built at once posts newIndustry.
 func (m *Map) CreateIndustry(c *Cmd, flags uint8, a IndustryPlacement) (int32, uint8, bool) {
 	prng := [2]uint32{a.Srand0, a.Srand1} // e71abfb: srand0 used (vanilla put the command id there)
-	id, _, ok := m.industryAllocateChecked(a.Type, a.X, a.Y, prng, c.Objects)
-	if !ok {
-		return 0, 0, false
-	}
-	free := func() { // the slot freed (its name null)
-		for i := range m.Industries {
-			if m.Industries[i].ID == id {
-				m.industryFreed(m.Industries[i])
-				m.Industries = append(m.Industries[:i], m.Industries[i+1:]...)
-				return
+	var id uint8
+	var ind *scenario.Industry
+	var free func()
+	if flags&CmdGhost != 0 {
+		// A ghost (ghostlayer.go): sub_454C91's checks and a free slot as
+		// upstream's, but the record is this screen's, the slot left free;
+		// in the View once applied (the query pass leaves the View alone).
+		town, _, ok := m.industryAllocationCheck(a.Type, a.X, a.Y, c.Objects)
+		if !ok {
+			return 0, 0, false
+		}
+		if _, ok := m.freeIndustrySlot(); !ok {
+			return 0, 0, false // too_many_industries
+		}
+		id = GhostIndustryID
+		rec := m.newIndustry(id, a.Type, a.X, a.Y, prng, town)
+		ind = &rec
+		if flags&CmdApply != 0 {
+			m.GhostIndustry, m.GhostAnimations = ind, nil
+		}
+		free = func() {
+			if m.GhostIndustry == ind {
+				m.GhostIndustry, m.GhostAnimations = nil, nil
 			}
 		}
+	} else {
+		var ok bool
+		if id, _, ok = m.industryAllocateChecked(a.Type, a.X, a.Y, prng, c.Objects); !ok {
+			return 0, 0, false
+		}
+		free = func() { // the slot freed (its name null)
+			for i := range m.Industries {
+				if m.Industries[i].ID == id {
+					m.industryFreed(m.Industries[i])
+					m.Industries = append(m.Industries[:i], m.Industries[i+1:]...)
+					return
+				}
+			}
+		}
+		ind = m.industryByID(id)
 	}
-	ind := m.industryByID(id)
+	refetch := func() { // the record again (a real one's slot may have moved)
+		if flags&CmdGhost == 0 {
+			ind = m.industryByID(id)
+		}
+	}
 	obj := c.Objects.GetIndustryObjectByIndex(int(a.Type))
 	if a.BuildImmediately {
 		ind.UnderConstruction = 0xFF
@@ -392,14 +456,14 @@ func (m *Map) CreateIndustry(c *Cmd, flags uint8, a IndustryPlacement) (int32, u
 				continue
 			}
 			if flags&CmdApply != 0 { // the query first
-				if _, ok := m.placeIndustryBuilding(c, id, x, y, dir, b, colour, a.BuildImmediately, flags&^CmdApply); !ok {
+				if _, ok := m.placeIndustryBuildingOf(c, ind, x, y, dir, b, colour, a.BuildImmediately, flags&^CmdApply); !ok {
 					continue
 				}
-				ind = m.industryByID(id)
+				refetch()
 				ind.Tiles = ind.Tiles[:len(ind.Tiles)-1] // numTiles-- (the query added it)
 			}
-			cost, ok := m.placeIndustryBuilding(c, id, x, y, dir, b, colour, a.BuildImmediately, flags)
-			ind = m.industryByID(id)
+			cost, ok := m.placeIndustryBuildingOf(c, ind, x, y, dir, b, colour, a.BuildImmediately, flags)
+			refetch()
 			if !ok {
 				continue
 			}

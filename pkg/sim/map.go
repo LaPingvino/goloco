@@ -139,6 +139,8 @@ type Map struct {
 	CompanyColourSchemes []scenario.CompanyColourScheme // company slot → main / vehicle colours, custom set
 	UserStrings          []string                       // GameState userStrings (StringIds 0x8000+); town names
 	StationNames         []scenario.StationName         // station id → name StringId + town
+	// journal is a trial's tiles as they were (ghostlayer.go); nil none.
+	journal tileJournal
 }
 
 // TileAt returns the tile at (x, y), or nil outside the map.
@@ -146,7 +148,13 @@ func (m *Map) TileAt(x, y int) *Tile {
 	if x < 0 || x >= m.Width || y < 0 || y >= m.Height {
 		return nil
 	}
-	return &m.Tiles[y][x]
+	t := &m.Tiles[y][x]
+	if m.journal != nil { // a trial (ghostlayer.go): the tile kept as it was
+		if _, ok := m.journal[y*m.Width+x]; !ok {
+			m.journal[y*m.Width+x] = t.clone()
+		}
+	}
+	return t
 }
 
 // AddTrack appends a track element to tile (x, y).

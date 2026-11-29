@@ -209,6 +209,28 @@ func (b PlaceVehicle) run(m *Map, c *Cmd, f uint8, _ *AIResult) (int32, bool) {
 	return m.VehiclePlace(c, f, b.VehiclePlacement)
 }
 
+// PlaceVehicleAir is vehiclePlaceAir (VehiclePlaceAir.cpp).
+type PlaceVehicleAir struct{ VehicleAirPlacement }
+
+func (b PlaceVehicleAir) String() string {
+	return fmt.Sprintf("place aircraft %d at station %d node %d", b.Head, b.StationID, b.AirportNode)
+}
+func (PlaceVehicleAir) expenditure() uint8 { return ExpenditureTrainRunningCosts }
+func (b PlaceVehicleAir) run(m *Map, c *Cmd, f uint8, _ *AIResult) (int32, bool) {
+	return m.VehiclePlaceAir(c, f, b.VehicleAirPlacement)
+}
+
+// PlaceVehicleWater is vehiclePlaceWater (VehiclePlaceWater.cpp).
+type PlaceVehicleWater struct{ VehicleWaterPlacement }
+
+func (b PlaceVehicleWater) String() string {
+	return fmt.Sprintf("place ship %d at %d,%d,%d", b.Head, b.X/32, b.Y/32, b.Z)
+}
+func (PlaceVehicleWater) expenditure() uint8 { return ExpenditureTrainRunningCosts }
+func (b PlaceVehicleWater) run(m *Map, c *Cmd, f uint8, _ *AIResult) (int32, bool) {
+	return m.VehiclePlaceWater(c, f, b.VehicleWaterPlacement)
+}
+
 // AppendOrder is vehicleOrderInsert at the end of a vehicle's orders; Raw is
 // the order's bytes (OrderStopAtRaw, OrderRouteWaypointRaw …).
 type AppendOrder struct {

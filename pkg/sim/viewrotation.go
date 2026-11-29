@@ -57,6 +57,12 @@ func (m *Map) UpdateSpatialIndex() {
 	for _, e := range m.Effects {
 		m.moveEffect(e, e.X, e.Y, e.Z)
 	}
+	if g := m.VehicleGhost; g != nil { // this screen's ghost vehicle (ghostlayer.go): upstream's is an entity
+		for i := range g.Parts {
+			e := &g.Parts[i]
+			m.moveTo(e, int32(e.PosX), int32(e.PosY), int32(e.PosZ))
+		}
+	}
 }
 
 // UpdateLabels is TownManager::updateLabels and StationManager::updateLabels:

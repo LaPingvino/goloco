@@ -19,7 +19,7 @@ import (
 // diagNeedsScene are the GOLOCO_DIAG_BUILDVEHICLE scenarios that wait for a
 // painted scene (World.SceneReady) before they run.
 var diagNeedsScene = map[string]bool{"routeadd": true, "routewaypoint": true, "express": true, "roadghost": true,
-	"shipghost": true, "shipsail": true, "planefly": true, "planeghost": true, "newindustry": true,
+	"shipghost": true, "shipsail": true, "planefly": true, "planeghost": true, "newindustry": true, "industryghost": true,
 	"newindustrybuild": true, "waves": true, "playable": true, "towns": true, "buildstation": true,
 	"stationtool": true, "stationghost": true, "crash": true}
 
@@ -68,6 +68,8 @@ func (g *Game) diagScenario(v string) {
 		g.diagWaves()
 	case "newindustry", "newindustrybuild":
 		g.diagNewIndustry(v)
+	case "industryghost":
+		g.diagIndustryGhost()
 	case "planeghost":
 		g.diagPlaneGhost()
 	case "planefly":
@@ -383,14 +385,14 @@ func (g *Game) diagPlaneGhost() {
 			if g.frontVehicleWin() != nil {
 				g.frontVehicleWin().X, g.frontVehicleWin().Y = 4, 40
 			}
-			for r := 0; r < 200 && !m.VehicleIsGhost(head); r += 4 {
+			for r := 0; r < 200 && !m.HasVehicleGhost(head); r += 4 {
 				for _, o := range [][2]int{{r, r / 2}, {-r, r / 2}, {r, -r / 2}, {-r, -r / 2}, {0, r}, {0, -r}} {
 					hx, hy := g.sw/2+o[0], g.sh/2+o[1]
 					if g.overWindow(hx, hy) {
 						continue
 					}
 					g.pickupToolUpdate(hx, hy)
-					if m.VehicleIsGhost(head) {
+					if m.HasVehicleGhost(head) {
 						g.diagMouse = &[2]int{hx, hy}
 						break
 					}
@@ -398,8 +400,11 @@ func (g *Game) diagPlaneGhost() {
 			}
 			trh, _ := m.TrainOf(head)
 			h := m.Entities[trh.Head]
+			if m.HasVehicleGhost(head) { // the ghost is a picture (sim ghostlayer.go): its head
+				h = m.VehicleGhost.Parts[0]
+			}
 			log.Printf("[Diag] planeghost: station %d, aircraft %d (object %d); pickup tool %v; a ghost now %v at %d,%d,%d edge %d; mouse %v",
-				sid, head, planeObj, g.pickupOn, m.VehicleIsGhost(head), h.PosX, h.PosY, h.PosZ, h.AirportMovementEdge, g.diagMouse)
+				sid, head, planeObj, g.pickupOn, m.HasVehicleGhost(head), h.PosX, h.PosY, h.PosZ, h.AirportMovementEdge, g.diagMouse)
 		}
 	}
 }
@@ -550,14 +555,14 @@ func (g *Game) diagShipGhost() {
 				if g.frontVehicleWin() != nil { // out of the way of the dock at the centre (the click re-opened it centred)
 					g.frontVehicleWin().X, g.frontVehicleWin().Y = 4, 40
 				}
-				for r := 0; r < 120 && !m.VehicleIsGhost(head); r += 4 {
+				for r := 0; r < 120 && !m.HasVehicleGhost(head); r += 4 {
 					for _, o := range [][2]int{{r, r / 2}, {-r, r / 2}, {r, -r / 2}, {-r, -r / 2}, {0, r}, {0, -r}} {
 						hx, hy := g.sw/2+o[0], g.sh/2+o[1]
 						if g.overWindow(hx, hy) {
 							continue
 						}
 						g.pickupToolUpdate(hx, hy)
-						if m.VehicleIsGhost(head) {
+						if m.HasVehicleGhost(head) {
 							g.diagMouse = &[2]int{hx, hy}
 							break
 						}
@@ -565,8 +570,11 @@ func (g *Game) diagShipGhost() {
 				}
 				tr, _ := m.TrainOf(head)
 				v2 := m.Entities[tr.Veh2]
+				if m.HasVehicleGhost(head) { // the ghost is a picture (sim ghostlayer.go): its Vehicle2
+					v2 = m.VehicleGhost.Parts[2]
+				}
 				log.Printf("[Diag] shipghost: dock added at tile %d,%d (station %d, company %d), ship %d bought; pickup tool %v; a ghost now %v at %d,%d,%d; mouse %v",
-					tx, ty, stationID, company, head, g.pickupOn, m.VehicleIsGhost(head), v2.PosX, v2.PosY, v2.PosZ, g.diagMouse)
+					tx, ty, stationID, company, head, g.pickupOn, m.HasVehicleGhost(head), v2.PosX, v2.PosY, v2.PosZ, g.diagMouse)
 			}
 		}
 	}
@@ -597,7 +605,7 @@ func (g *Game) diagRoadGhost() {
 			g.frontVehicleWin().HandleClick(x, y)
 		}
 		log.Printf("[Diag] road vehicle %d of company %d lifted at tile %d,%d; pickup tool on: %v", h.ID, h.Owner, v2.TileX/32, v2.TileY/32, g.pickupOn)
-		for d := 0; d < 200 && g.pickupOn && !m.VehicleIsGhost(h.ID); d += 4 { // outward from the centre
+		for d := 0; d < 200 && g.pickupOn && !m.HasVehicleGhost(h.ID); d += 4 { // outward from the centre
 			for _, o := range [][2]int{{d, 0}, {-d, 0}, {0, d}, {0, -d}, {d, d}, {-d, -d}} {
 				sx, sy := g.sw/2+o[0], g.sh/2+o[1]
 				if g.overWindow(sx, sy) {
@@ -606,7 +614,7 @@ func (g *Game) diagRoadGhost() {
 				if p, ok := g.w.PlacementAt(h.ID, sx, sy); ok {
 					g.pickupToolUpdate(sx, sy)
 					g.diagMouse = &[2]int{sx, sy} // the mouse stays there: the frame's own pickupToolUpdate keeps the ghost
-					log.Printf("[Diag] hover at %d,%d: placement %+v; a ghost now: %v", sx, sy, p, m.VehicleIsGhost(h.ID))
+					log.Printf("[Diag] hover at %d,%d: placement %+v; a ghost now: %v", sx, sy, p, m.HasVehicleGhost(h.ID))
 					break
 				}
 			}
@@ -725,10 +733,10 @@ func (g *Game) diagBuyPlace(v string) {
 					}
 				}
 				g.pickupToolUpdate(sx, sy) // the hover first: a ghost where the click will place
-				ghost := g.w.Map.VehicleIsGhost(g.pickupHead)
+				ghost := g.w.Map.HasVehicleGhost(g.pickupHead)
 				if placed = g.pickupToolDown(sx, sy); placed {
 					log.Printf("[Diag] placed at screen %d,%d (a ghost there before the click: %v; still a ghost: %v); tool on: %v, window placed: %v",
-						sx, sy, ghost, g.w.Map.VehicleIsGhost(g.pickupHead), g.pickupOn, g.frontVehicleWin().State.Placed)
+						sx, sy, ghost, g.w.Map.HasVehicleGhost(g.pickupHead), g.pickupOn, g.frontVehicleWin().State.Placed)
 					if x, y, ok := g.frontVehicleWin().StopStartButton(); ok { // then Main's stop / start → Start
 						flag := g.frontVehicleWin().StopStartImage
 						g.frontVehicleWin().HandleClick(x, y)

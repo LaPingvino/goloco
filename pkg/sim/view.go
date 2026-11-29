@@ -34,6 +34,13 @@ import (
 // construction ghosts leave on real elements (hasGhostMods, a ghost
 // signal's traces). The ghost elements themselves never reach a save
 // (removeGhostElements).
+//
+// The ghosts that upstream keeps in shared records live here instead
+// (ghostlayer.go), never saved: the Fund New Industries tool's industry
+// (its record, its buildings' animations; its elements are ghost elements
+// on the tiles, as the construction ghosts') and the pickup tool's vehicle
+// (a picture of the train where it would stand; the train itself stays
+// off the map).
 type View struct {
 	// ControllingCompany is getControllingId: this screen's company. A save
 	// writes the first seat (PlayerCompanies[0]) as upstream's
@@ -48,6 +55,15 @@ type View struct {
 	// Waves is the wave table (wave.go; they draw from Rng2).
 	Waves [MaxWaves]Wave
 	Choices
+	// GhostIndustry is the Fund New Industries tool's ghost industry
+	// (upstream: an industry slot flagged isGhost), id GhostIndustryID; nil
+	// none. GhostAnimations are its buildings' animations (upstream:
+	// AnimationManager's list), updated with the shared ones.
+	GhostIndustry   *scenario.Industry
+	GhostAnimations []scenario.Animation
+	// VehicleGhost is the pickup tool's ghost vehicle (upstream: the train
+	// itself placed, flagged isGhost); nil none.
+	VehicleGhost *VehicleGhost
 }
 
 // Choices are the GameState fields the windows remember their last choice

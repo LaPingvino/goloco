@@ -112,7 +112,7 @@ func (m *Map) CreateTreeCmd(c *Cmd, flags uint8, a TreePlacement) (cost int32, b
 	if kMaxElements-m.EntriesEnd <= kMaxElementsOnOneTile { // checkFreeElementsAndReorganise
 		m.EntriesEnd = m.countElements() // its full reorganise (the periodic defrags first: PARTIAL)
 	}
-	m.EntriesEnd += len(t.Order) + 1 // insertElement copies the tile to the end of the entries
+	m.EntriesEnd += t.sharedLen() + 1 // insertElement copies the tile to the end of the entries (its ghosts left out: countElements)
 	t.Trees = append(t.Trees, el)
 	t.insertRef(scenario.KindTree, len(t.Trees)-1, baseZ)
 	for i := range t.Order { // the new ref carries the occupied quarter

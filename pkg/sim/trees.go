@@ -201,11 +201,26 @@ const (
 	kMaxElementsOnOneTile = 1024
 )
 
+// countElements is the tile elements in use (TileManager's count, what
+// reorganise packs). The ghosts' elements are left out (sharedLen): upstream counts them, but
+// a screen's ghosts must not move what the simulation decides by the count
+// (generateTrees' stop, the reorganise) — docs/MULTIPLAYER.md §5.
 func (m *Map) countElements() int {
 	n := 0
 	for y := range m.Tiles {
 		for x := range m.Tiles[y] {
-			n += len(m.Tiles[y][x].Order)
+			n += m.Tiles[y][x].sharedLen()
+		}
+	}
+	return n
+}
+
+// sharedLen is the tile's element count without the ghosts' (countElements).
+func (t *Tile) sharedLen() int {
+	n := len(t.Order)
+	for _, r := range t.Order {
+		if r.Flags&elemFlagGhost != 0 {
+			n--
 		}
 	}
 	return n

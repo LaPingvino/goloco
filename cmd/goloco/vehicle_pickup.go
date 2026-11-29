@@ -11,7 +11,10 @@ import (
 
 // vehicle_pickup.go — the Vehicle window's pickup tool: lifting a vehicle and
 // placing it on track or road, water, or at an airport, with its ghost
-// (Vehicle.cpp pickupTool*).
+// (Vehicle.cpp pickupTool*). The ghost is this screen's (sim.Map
+// PlaceVehicleGhost, ghostlayer.go): the train stays off the map until the
+// click places it for real through the place command — never convertGhost,
+// as no other peer holds the ghost to convert.
 
 // onPickup is Common::onPickup for rail: a vehicle not on the map takes the
 // placing tool (toolSet; the tool is goloco's pickupHead); a placed one is
@@ -66,16 +69,9 @@ func (g *Game) pickupToolDown(sx, sy int) bool {
 		g.pickupToolError(head, &sim.Cmd{})
 		return false
 	}
-	m := &g.w.Map
 	c := g.playerCmd()
-	if g.ghostProgress != -1 && g.ghostPlace.TrackAndDirection == p.TrackAndDirection && g.ghostPlace.X == p.X &&
-		g.ghostPlace.Y == p.Y && g.ghostPlace.Z == p.Z && int(g.ghostPlace.TrackProgress) == int(p.TrackProgress) && m.VehicleIsGhost(head) {
-		p.ConvertGhost = true // the ghost where it stands becomes the vehicle
-	} else {
-		g.removeLandGhost()
-	}
-	g.ghostProgress = -1
-	if _, ok := m.VehiclePlace(c, sim.CmdApply, p); !ok {
+	g.removeLandGhost() // upstream converts a ghost standing there (convertGhost): here the place command does it
+	if !g.w.DoCommand(c, sim.PlaceVehicle{VehiclePlacement: p}, sim.CmdApply).OK {
 		g.pickupToolError(head, c) // setErrorTitle(cant_place_string_id_here): doCommand's error window
 		return false
 	}
@@ -129,14 +125,17 @@ func (g *Game) pickupToolUpdate(sx, sy int) {
 	}
 	g.removeLandGhost()
 	c := g.playerCmd()
-	if _, ok := g.w.Map.VehiclePlace(c, sim.CmdApply|sim.CmdGhost|sim.CmdNoErrorWindow, p); ok {
+	if g.w.Map.PlaceVehicleGhost(c, sim.PlaceVehicle{VehiclePlacement: p}) {
 		g.ghostPlace, g.ghostProgress = p, int(p.TrackProgress)
 	}
 }
 
 // removeLandGhost is Vehicle.cpp's: a ghost-placed vehicle lifted again
-// (VehiclePickup, apply | noErrorWindow | ghost); _ghostTrackProgress = -1.
+// (VehiclePickup, apply | noErrorWindow | ghost) — this screen's ghost
+// removed, or (a save that holds one) a train placed as a ghost lifted;
+// _ghostTrackProgress = -1.
 func (g *Game) removeLandGhost() {
+	g.w.Map.RemoveVehicleGhost()
 	if g.w.Map.VehicleIsGhost(g.pickupHead) {
 		c := g.playerCmd()
 		g.w.Map.VehiclePickup(c, sim.CmdApply|sim.CmdNoErrorWindow|sim.CmdGhost, g.pickupHead)
@@ -168,15 +167,9 @@ func (g *Game) pickupToolDownWater(sx, sy int) bool {
 	if !ok {
 		return false
 	}
-	m := &g.w.Map
-	if g.ghostProgress == 0 && g.ghostWater.X == p.X && g.ghostWater.Y == p.Y && g.ghostWater.Z == p.Z && m.VehicleIsGhost(head) {
-		p.ConvertGhost = true
-	} else {
-		g.removeBoatGhost()
-	}
-	g.ghostProgress = -1
+	g.removeBoatGhost() // upstream converts a ghost standing there (convertGhost): here the place command does it
 	c := g.playerCmd()
-	if _, ok := m.VehiclePlaceWater(c, sim.CmdApply, p); !ok {
+	if !g.w.DoCommand(c, sim.PlaceVehicleWater{VehicleWaterPlacement: p}, sim.CmdApply).OK {
 		log.Printf("[Game] can't place vehicle %d here", head)
 		return false
 	}
@@ -200,7 +193,7 @@ func (g *Game) pickupToolUpdateWater(sx, sy int) {
 	g.ghostWater = p
 	g.removeBoatGhost()
 	c := g.playerCmd()
-	if _, ok := g.w.Map.VehiclePlaceWater(c, sim.CmdApply|sim.CmdGhost|sim.CmdNoErrorWindow, p); ok {
+	if g.w.Map.PlaceVehicleGhost(c, sim.PlaceVehicleWater{VehicleWaterPlacement: p}) {
 		g.ghostProgress = 0
 	}
 }
@@ -208,6 +201,7 @@ func (g *Game) pickupToolUpdateWater(sx, sy int) {
 // removeBoatGhost is Vehicle.cpp's: a ghost boat lifted
 // (VehiclePickupWater, apply | noErrorWindow | ghost); _ghostTrackProgress = -1.
 func (g *Game) removeBoatGhost() {
+	g.w.Map.RemoveVehicleGhost()
 	if g.w.Map.VehicleIsGhost(g.pickupHead) {
 		c := g.playerCmd()
 		g.w.Map.VehiclePickupWater(c, sim.CmdApply|sim.CmdNoErrorWindow|sim.CmdGhost, g.pickupHead)
@@ -225,15 +219,9 @@ func (g *Game) pickupToolDownAir(sx, sy int) bool {
 	if !ok {
 		return false
 	}
-	m := &g.w.Map
-	if g.ghostAirStation == p.StationID && g.ghostAirNode == p.AirportNode && m.VehicleIsGhost(head) {
-		p.ConvertGhost = true
-	}
-	if !p.ConvertGhost {
-		g.removeAirplaneGhost()
-	}
+	g.removeAirplaneGhost() // upstream converts a ghost standing there (convertGhost): here the place command does it
 	c := g.playerCmd()
-	if _, ok := m.VehiclePlaceAir(c, sim.CmdApply, p); !ok {
+	if !g.w.DoCommand(c, sim.PlaceVehicleAir{VehicleAirPlacement: p}, sim.CmdApply).OK {
 		log.Printf("[Game] can't place vehicle %d here", head)
 		return false
 	}
@@ -256,7 +244,7 @@ func (g *Game) pickupToolUpdateAir(sx, sy int) {
 	}
 	g.removeAirplaneGhost()
 	c := g.playerCmd()
-	if _, ok := g.w.Map.VehiclePlaceAir(c, sim.CmdApply|sim.CmdGhost|sim.CmdNoErrorWindow, p); ok {
+	if g.w.Map.PlaceVehicleGhost(c, sim.PlaceVehicleAir{VehicleAirPlacement: p}) {
 		g.ghostAirStation, g.ghostAirNode = p.StationID, p.AirportNode
 	}
 }
@@ -264,6 +252,7 @@ func (g *Game) pickupToolUpdateAir(sx, sy int) {
 // removeAirplaneGhost is Vehicle.cpp's: a ghost aircraft lifted
 // (VehiclePickupAir, apply | noErrorWindow | ghost); no ghost airport.
 func (g *Game) removeAirplaneGhost() {
+	g.w.Map.RemoveVehicleGhost()
 	if g.w.Map.VehicleIsGhost(g.pickupHead) {
 		c := g.playerCmd()
 		g.w.Map.VehiclePickupAir(c, sim.CmdApply|sim.CmdNoErrorWindow|sim.CmdGhost, g.pickupHead)

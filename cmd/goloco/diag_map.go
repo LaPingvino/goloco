@@ -393,3 +393,25 @@ func (g *Game) diagNewIndustry(v string) {
 		log.Printf("[Diag] newindustry: none could be built")
 	}
 }
+
+// diagIndustryGhost (GOLOCO_DIAG_BUILDVEHICLE=industryghost) — DIAGNOSTIC
+// ONLY: the Fund New Industries tab open on its first industry, the view on
+// a place a farm-type industry fits (found by building one there and
+// removing it again), the mouse held at the view's centre until the tool's
+// ghost stands — for the shot
+func (g *Game) diagIndustryGhost() {
+	g.inTitleScreen = false
+	m := &g.w.Map
+	om := g.r.ObjMgr
+	id, x, y, ok := m.DiagNewFarmIndustry(om, true)
+	if !ok {
+		log.Printf("[Diag] industryghost: no place found")
+		return
+	}
+	m.DoCommand(&sim.Cmd{Company: sim.CompanyNeutral, Objects: om}, sim.RemoveIndustry{Industry: id}, sim.CmdApply)
+	g.w.CenterOn(fmt.Sprintf("tile:%d,%d", x>>5, y>>5))
+	g.openNewIndustries()
+	g.diagMouse = &[2]int{g.sw / 2, g.sh / 2}
+	g.industryToolUpdate(g.sw/2, g.sh/2)
+	log.Printf("[Diag] industryghost: at tile (%d, %d) industry %d; a ghost now %v (record %v)", x>>5, y>>5, g.lastIndustryOption, g.indTool.ghost, m.GhostIndustry != nil)
+}

@@ -343,7 +343,7 @@ func (g *Game) vehiclesMenu(btn *ui.ToolbarButton) {
 	var counts [6]int
 	for i := range m.Entities {
 		e := &m.Entities[i]
-		if e.EntityType == scenario.VehicleTypeHead && int(e.Owner) == company && e.Flags38&0x10 == 0 && e.VehicleType < 6 { // Flags38::isGhost
+		if e.EntityType == scenario.VehicleTypeHead && int(e.Owner) == company && e.Flags38&0x10 == 0 && !m.HasVehicleGhost(e.ID) && e.VehicleType < 6 { // Flags38::isGhost (this screen's ghost: sim ghostlayer.go)
 			counts[e.VehicleType]++
 		}
 	}

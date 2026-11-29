@@ -21,7 +21,7 @@ import (
 var commandKinds = func() map[string]reflect.Type {
 	k := map[string]reflect.Type{}
 	for _, c := range []Command{BuildTrack{}, BuildRoad{}, RemoveRoad{}, BuildRoadStation{}, BuyVehicle{}, AddCar{},
-		PlaceVehicle{}, AppendOrder{}, StartVehicle{}, StopVehicle{}, SellVehicle{}, ChangeLoan{},
+		PlaceVehicle{}, PlaceVehicleAir{}, PlaceVehicleWater{}, AppendOrder{}, StartVehicle{}, StopVehicle{}, SellVehicle{}, ChangeLoan{},
 		RemoveTrack{}, BuildSignals{}, RemoveSignals{}, RemoveTrackMod{}, RemoveRoadMod{},
 		BuildTrainStation{}, RemoveTrainStation{}, RemoveRoadStation{}, BuildPort{}, RemovePort{}, BuildAirport{}, RemoveAirport{},
 		BuildTree{}, RemoveTree{}, BuildWall{}, RemoveWall{}, RemoveBuilding{}, RemoveHeadquarters{},

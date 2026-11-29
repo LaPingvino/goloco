@@ -15,17 +15,21 @@ import (
 // removeIndustryElement is removeIndustryElement: at the tile and height,
 // the industry building's element on each of its tiles (one, or four for a
 // 2×2 building) removed, and that tile dropped from the industry's list.
-func (m *Map) removeIndustryElement(x, y, z int32, om *objects.ObjectManager) {
+// ghost: this screen's ghost industry's (ghostlayer.go), whose elements are
+// the ghost ones; a real industry's are the others (upstream takes the
+// first at the height: in one screen's game a ghost never shares a real
+// building's tile and height).
+func (m *Map) removeIndustryElement(x, y, z int32, om *objects.ObjectManager, ghost bool) {
 	t := m.TileAt(int(x)>>5, int(y)>>5)
 	if t == nil {
 		return
 	}
 	for i := range t.Industries {
 		el := &t.Industries[i]
-		if int32(el.BaseZ)*4 != z {
+		if int32(el.BaseZ)*4 != z || t.industryIsGhost(i) != ghost {
 			continue
 		}
-		ind := m.industryByID(el.IndustryID)
+		ind := m.industryRecord(el.IndustryID)
 		if ind == nil {
 			continue
 		}
@@ -40,7 +44,7 @@ func (m *Map) removeIndustryElement(x, y, z int32, om *objects.ObjectManager) {
 				continue
 			}
 			for j := range bt.Industries {
-				if int32(bt.Industries[j].BaseZ)*4 != z {
+				if int32(bt.Industries[j].BaseZ)*4 != z || bt.industryIsGhost(j) != ghost {
 					continue
 				}
 				clearZ := int32(bt.Industries[j].ClearZ) * 4
@@ -86,6 +90,9 @@ func (m *Map) revokeAllSurfaceClaims(id uint8) {
 // object.
 func (m *Map) RemoveIndustry(c *Cmd, flags uint8, id uint8) (int32, bool) {
 	ind := m.industryByID(id)
+	if id == GhostIndustryID && flags&CmdGhost != 0 { // only a ghost command reaches this screen's ghost
+		ind = m.GhostIndustry
+	}
 	if ind == nil || c.Objects == nil {
 		return 0, false
 	}
@@ -93,13 +100,27 @@ func (m *Map) RemoveIndustry(c *Cmd, flags uint8, id uint8) (int32, bool) {
 	if obj == nil {
 		return 0, false
 	}
+	if id == GhostIndustryID { // this screen's ghost (ghostlayer.go): its elements, then the View's record
+		if flags&CmdApply != 0 {
+			for n := len(ind.Tiles); n != 0 && len(ind.Tiles) != 0; n-- {
+				p := ind.Tiles[0]
+				before := len(ind.Tiles)
+				m.removeIndustryElement(int32(p[0]), int32(p[1]), int32(p[2]&0x7FFF), c.Objects, true)
+				if len(ind.Tiles) == before { // its element gone already: the tile dropped all the same
+					ind.Tiles = ind.Tiles[1:]
+				}
+			}
+			m.GhostIndustry, m.GhostAnimations = nil, nil
+		}
+		return m.InflationAdjustedCost(obj.ClearCostFactor, obj.CostIndex, 3), true
+	}
 	if flags&CmdApply != 0 {
 		for n := len(ind.Tiles); n != 0; n-- {
 			if len(ind.Tiles) == 0 {
 				break
 			}
 			p := ind.Tiles[0]
-			m.removeIndustryElement(int32(p[0]), int32(p[1]), int32(p[2]&0x7FFF), c.Objects)
+			m.removeIndustryElement(int32(p[0]), int32(p[1]), int32(p[2]&0x7FFF), c.Objects, false)
 			if ind = m.industryByID(id); ind == nil {
 				break
 			}
@@ -121,6 +142,17 @@ func (m *Map) RemoveIndustry(c *Cmd, flags uint8, id uint8) (int32, bool) {
 		}
 	}
 	return m.InflationAdjustedCost(obj.ClearCostFactor, obj.CostIndex, 3), true
+}
+
+// industryIsGhost reports whether the tile's industry element i is a ghost
+// (its ref's flag).
+func (t *Tile) industryIsGhost(i int) bool {
+	for _, r := range t.Order {
+		if r.Kind == scenario.KindIndustry && int(r.Index) == i {
+			return r.Flags&elemFlagGhost != 0
+		}
+	}
+	return false
 }
 
 // industryFreed keeps a freed industry's record for its empty slot

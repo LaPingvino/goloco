@@ -177,8 +177,9 @@ func (p *Peer) load(save []byte) error {
 		s.ReleaseCompanyAI(id)
 	}
 	s.TickCommands = p.runTick
-	if p.S != nil { // a repair: the peer's windows keep their choices
+	if p.S != nil { // a repair: the peer's windows keep their choices, its tool its ghost vehicle (a picture, sim ghostlayer.go)
 		s.Choices = p.S.Choices
+		s.VehicleGhost = p.S.VehicleGhost
 	}
 	p.S = s
 	p.applyView()

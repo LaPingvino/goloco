@@ -28,6 +28,7 @@ func (m *Map) CreateAnimation(typ uint8, x, y int32, baseZ uint8) {
 // UpdateAnimations is AnimationManager::update: every animation updated, the
 // finished ones removed (in order).
 func (m *Map) UpdateAnimations(om *objects.ObjectManager) {
+	m.updateGhostAnimations(om)
 	old := len(m.Animations)
 	if old == 0 {
 		return
@@ -49,6 +50,33 @@ func (m *Map) UpdateAnimations(om *objects.ObjectManager) {
 	}
 }
 
+// updateGhostAnimations updates this screen's ghost industry's animations
+// (View.GhostAnimations, ghostlayer.go) as AnimationManager::update does the
+// ghost's in upstream's one list: type 3, on the ghost's elements only.
+func (m *Map) updateGhostAnimations(om *objects.ObjectManager) {
+	keep := m.GhostAnimations[:0]
+	for _, a := range m.GhostAnimations {
+		if !m.updateIndustryAnimation1(a, om, true) {
+			keep = append(keep, a)
+		}
+	}
+	m.GhostAnimations = keep
+}
+
+// createGhostAnimation is createAnimation for the ghost industry's
+// buildings, into the View's list (the shared list's limit and dedup).
+func (m *Map) createGhostAnimation(x, y int32, baseZ uint8) {
+	if len(m.GhostAnimations) >= maxAnimations {
+		return
+	}
+	for _, a := range m.GhostAnimations {
+		if int32(a.X) == x && int32(a.Y) == y && a.BaseZ == baseZ {
+			return
+		}
+	}
+	m.GhostAnimations = append(m.GhostAnimations, scenario.Animation{BaseZ: baseZ, Type: 3, X: int16(x), Y: int16(y)})
+}
+
 // updateAnimation is callUpdateFunction: true = remove it.
 func (m *Map) updateAnimation(a scenario.Animation, om *objects.ObjectManager) bool {
 	switch a.Type {
@@ -63,7 +91,7 @@ func (m *Map) updateAnimation(a scenario.Animation, om *objects.ObjectManager) b
 	case 8:
 		return m.updateStationAnimation(a, om, 3)
 	case 3:
-		return m.updateIndustryAnimation1(a, om)
+		return m.updateIndustryAnimation1(a, om, false)
 	case 4:
 		return m.updateIndustryAnimation2(a, om)
 	case 5:
@@ -174,9 +202,10 @@ func (m *Map) IndustryObjectOf(el *scenario.IndustryElement, om *objects.ObjectM
 }
 
 // IndustryObjectByID is IndustryManager::get(id)->getObject(): nil when no
-// industry has that id.
+// industry has that id (GhostIndustryID: this screen's ghost's, for the
+// painter and the ghost's animations; the shared code skips ghost elements).
 func (m *Map) IndustryObjectByID(id uint8, om *objects.ObjectManager) *objects.IndustryObject {
-	ind := m.industryByID(id)
+	ind := m.industryRecord(id)
 	if ind == nil {
 		return nil
 	}
@@ -187,13 +216,19 @@ func (m *Map) IndustryObjectByID(id uint8, om *objects.ObjectManager) *objects.I
 // at the animation's base height; with no animated part (numFrames > 1) the
 // animation ends, else the tile is invalidated (quarter zoom) whenever the
 // fastest such part's speed mask comes round.
-func (m *Map) updateIndustryAnimation1(a scenario.Animation, om *objects.ObjectManager) bool {
+//
+// ghost: the animation is this screen's ghost industry's (ghostlayer.go) and
+// meets only ghost elements; a shared one meets only real ones (upstream
+// meets either: in one screen's game a ghost never shares a real building's
+// tile and height, but here a peer's ghost must not keep a shared animation
+// alive that ends on the others).
+func (m *Map) updateIndustryAnimation1(a scenario.Animation, om *objects.ObjectManager, ghost bool) bool {
 	t := m.TileAt(int(a.X)/tileSize, int(a.Y)/tileSize)
 	if t == nil {
 		return true
 	}
 	for _, r := range t.Order {
-		if r.Kind != scenario.KindIndustry {
+		if r.Kind != scenario.KindIndustry || (r.Flags&elemFlagGhost != 0) != ghost {
 			continue
 		}
 		el := &t.Industries[r.Index]

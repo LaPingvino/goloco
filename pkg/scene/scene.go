@@ -373,8 +373,18 @@ func (r *Renderer) RenderPlay(m *sim.Map, v View, k, n int) (*gfx8.RenderTarget,
 		need = append(need, false)
 	}
 	left, right := v.X, v.X+v.W<<v.Zoom
-	for i := range m.Entities {
-		e := &m.Entities[i]
+	var ghost []scenario.VehicleEntity
+	if g := m.VehicleGhost; g != nil { // this screen's ghost vehicle (sim ghostlayer.go)
+		ghost = g.Parts
+	}
+	ne := len(m.Entities)
+	for i := range ne + len(ghost) {
+		var e *scenario.VehicleEntity
+		if i < ne {
+			e = &m.Entities[i]
+		} else {
+			e = &ghost[i-ne]
+		}
 		if int(e.SpriteRight) <= left || int(e.SpriteLeft) > right || e.SpriteLeft >= e.SpriteRight {
 			continue
 		}
@@ -1216,8 +1226,18 @@ func (r *Renderer) entitiesByTile(m *sim.Map, v View, lw, lh int) map[[2]int][]*
 	r.entKeys = r.entKeys[:0]
 	left, top := v.X, v.Y
 	right, bottom := left+lw, top+lh
-	for i := range m.Entities {
-		e := &m.Entities[i]
+	var ghost []scenario.VehicleEntity
+	if g := m.VehicleGhost; g != nil {
+		ghost = g.Parts
+	}
+	n := len(m.Entities)
+	for i := range n + len(ghost) {
+		var e *scenario.VehicleEntity
+		if i < n {
+			e = &m.Entities[i]
+		} else { // this screen's ghost vehicle (sim ghostlayer.go): upstream's are entities, after the train's slots
+			e = &ghost[i-n]
+		}
 		if e.EntityType != scenario.VehicleTypeBogie && !scenario.IsVehicleBody(e.EntityType) {
 			continue
 		}
@@ -1380,11 +1400,19 @@ func (r *Renderer) paintVehicleEntity(s *paint.Session, m *sim.Map, e *scenario.
 	s.PaintBody(paint.BodyEl{ObjectSpriteType: e.ObjectSpriteType, SpriteYaw: e.SpriteYaw, SpritePitch: e.SpritePitch,
 		Reversed: e.Flags38&isReversed != 0, AnimationFrame: e.Animation, CargoFrame: e.CargoFrame, BodyIndex: e.BodyIndex,
 		Z: int(e.PosZ), AirOrWater: v.Mode == objects.TransportModeAir || v.Mode == objects.TransportModeWater,
-		Colour: col, BrakeLights: r.brakeLights(m, e.HeadID), Ghost: e.Flags38&isGhost != 0}, v, r.Sprite, pal, r.colourMap(extColourGhost))
+		Colour: col, BrakeLights: r.brakeLights(m, e), Ghost: e.Flags38&isGhost != 0}, v, r.Sprite, pal, r.colourMap(extColourGhost))
 }
 
 // brakeLights is the train's veh2 brakeLightTimeout != 0 (head → veh1 → veh2).
-func (r *Renderer) brakeLights(m *sim.Map, head uint16) bool {
+func (r *Renderer) brakeLights(m *sim.Map, body *scenario.VehicleEntity) bool {
+	head := body.HeadID
+	if g := m.VehicleGhost; g != nil && g.Head == head && body.Flags38&(1<<4) != 0 { // the ghost's own veh2
+		for i := range g.Parts {
+			if e := &g.Parts[i]; e.EntityType == scenario.VehicleTypeVeh2 {
+				return e.BrakeLightTimeout != 0
+			}
+		}
+	}
 	for i := range m.Entities {
 		if e := &m.Entities[i]; e.EntityType == scenario.VehicleTypeVeh2 && e.HeadID == head {
 			return e.BrakeLightTimeout != 0

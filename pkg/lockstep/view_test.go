@@ -12,7 +12,8 @@ import (
 // peers fed one command stream, one playing the commanding company at
 // rotation 0 with nothing on screen, the other another company, rotated
 // (and rotated again mid-run) with every tile on screen, construction
-// ghosts up for most of the run, other window choices and its own news
+// ghosts, an industry ghost and a train's placement ghost (near its
+// company's running trains) up for most of the run, other window choices and its own news
 // shown (UpdateNews: the messages' display state), keep one seed and one
 // state hash for the whole run — and through a repair, which keeps the
 // peer's own view and window choices. The messages themselves are in the
@@ -41,6 +42,13 @@ func TestViewOutOfSim(t *testing.T) {
 	// plays only while it has none): the branches on the player (money
 	// effects, messages, the daily player update) run for it.
 	s0.PlayerCompanies[0], s0.ControllingCompany = id, id
+	other := trackCompany(s0) // B plays a company with track: its ghosts go on it
+	if other == id {
+		t.Fatal("the seated company owns the most track")
+	}
+	if _, ok := liftOne(om, other, 0, s0); !ok { // one of its trains off the map: B's pickup tool shows its ghost
+		t.Fatal("no train lifted")
+	}
 	seated, err := TakeCheckpoint(s0)
 	if err != nil {
 		t.Fatal(err)
@@ -72,10 +80,6 @@ func TestViewOutOfSim(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	other := trackCompany(s0) // B plays a company with track: its ghosts go on it
-	if other == id {
-		t.Fatal("the seated company owns the most track")
-	}
 	a.SetView(View{Company: id})
 	b.SetView(View{Company: other, Rotation: 1, OnScreen: func(int, int) bool { return true }})
 	// B's windows remember other choices.
@@ -101,7 +105,7 @@ func TestViewOutOfSim(t *testing.T) {
 		case 50, 2300: // B's construction windows put their ghosts up …
 			var placed []string
 			ghostsOff, placed = ghostsOn(b.S, om, other)
-			if len(placed) < 6 {
+			if len(placed) < 8 {
 				t.Fatalf("tick %d: only %d ghosts placed: %v", tk, len(placed), placed)
 			}
 		case 1800: // … and take them down; up again after the repair at 2200 (a checkpoint holds none)

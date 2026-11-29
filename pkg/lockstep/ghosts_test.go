@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"fmt"
 	"os"
+	"reflect"
+	"sort"
 	"testing"
 
 	"github.com/LaPingvino/goloco/pkg/objects"
@@ -18,7 +20,9 @@ const ghostFlags = sim.CmdApply | sim.CmdPreventBuildingClearing | sim.CmdNoErro
 // ghostsOn puts one of each construction ghost on s as company's screen
 // would — a track piece and a road piece on empty land, signals on a bare
 // track, a signal on the empty side of a real one, a track mod and a
-// station on tracks — and returns their removal and what was placed. The
+// station on tracks; the industry tool's ghost; the pickup tool's ghost
+// of a train of the company off the map, if it has one — and returns their
+// removal and what was placed. The
 // company must be s's controlling company (a ghost is the screen's).
 func ghostsOn(s *sim.State, om *objects.ObjectManager, company uint8) (off func(), placed []string) {
 	c := &sim.Cmd{Company: company, Objects: om, Players: func(id uint8) bool { return s.IsPlayerCompany(int(id)) }}
@@ -151,11 +155,73 @@ func ghostsOn(s *sim.State, om *objects.ObjectManager, company uint8) (off func(
 			})
 		}
 	}
+	// The pickup tool's ghost (sim ghostlayer.go): a train of the company
+	// off the map placed as a ghost, as near its running trains as it goes
+	// (in a block they come to).
+	for i := range s.Entities {
+		h := s.Entities[i]
+		if h.EntityType != scenario.VehicleTypeHead || h.Owner != company || h.TileX != -1 || h.Mode > 1 {
+			continue
+		}
+		var running [][2]int
+		for j := range s.Entities {
+			if e := s.Entities[j]; e.EntityType == scenario.VehicleTypeHead && e.Owner == company && e.TileX != -1 && e.Mode == h.Mode {
+				running = append(running, [2]int{int(e.TileX) / 32, int(e.TileY) / 32})
+			}
+		}
+		near := func(cmd sim.Command) int {
+			p := cmd.(sim.PlaceVehicle)
+			best := 1 << 30
+			for _, r := range running {
+				best = min(best, abs(int(p.X/32)-r[0])+abs(int(p.Y/32)-r[1]))
+			}
+			return best
+		}
+		cands := vehiclePlacements(s, om, h.ID)
+		sort.SliceStable(cands, func(i, j int) bool { return near(cands[i]) < near(cands[j]) })
+		for _, p := range cands {
+			if s.PlaceVehicleGhost(c, p) {
+				placed = append(placed, fmt.Sprintf("vehicle %d's ghost: %v (%d tiles from a running one)", h.ID, p, near(p)))
+				offs = append(offs, s.RemoveVehicleGhost)
+				break
+			}
+		}
+		break
+	}
+	// The Fund New Industries tool's ghost (sim ghostlayer.go).
+industry:
+	for typ := range om.IndustryObjects {
+		if om.GetIndustryObjectByIndex(typ) == nil {
+			continue
+		}
+		for y := 8; y < s.Height-8; y += 5 {
+			for x := 8; x < s.Width-8; x += 5 {
+				if used[[2]int{x, y}] {
+					continue
+				}
+				a := sim.IndustryPlacement{Type: uint8(typ), X: int32(x) * 32, Y: int32(y) * 32, BuildImmediately: true, Srand0: uint32(x), Srand1: uint32(y)}
+				const flags = sim.CmdApply | sim.CmdNoErrorWindow | sim.CmdNoPayment | sim.CmdGhost
+				if r := s.DoCommand(c, sim.BuildIndustry{IndustryPlacement: a}, flags); r.OK {
+					placed = append(placed, fmt.Sprintf("an industry of type %d at %d,%d", typ, x, y))
+					id := r.Industry
+					offs = append(offs, func() { s.DoCommand(c, sim.RemoveIndustry{Industry: id}, flags) })
+					break industry
+				}
+			}
+		}
+	}
 	return func() {
 		for i := len(offs) - 1; i >= 0; i-- {
 			offs[i]()
 		}
 	}, placed
+}
+
+func abs(v int) int {
+	if v < 0 {
+		return -v
+	}
+	return v
 }
 
 // trackCompany is the company with the most track on s.
@@ -206,9 +272,10 @@ func sharedDiff(a, b *sim.State) []string {
 	return out
 }
 
-// A screen's construction ghosts stay out of the shared state: a peer with
-// every kind of ghost up hashes as one with none, and again once they are
-// removed. A real signal or mod where the ghost was does change the hash.
+// A screen's ghosts stay out of the shared state: a peer with every kind
+// of ghost up — the construction windows', the Fund New Industries tool's
+// and the pickup tool's train — hashes as one with none, and again once
+// they are removed. A real signal or mod where the ghost was does change the hash.
 func TestGhostsOutOfHash(t *testing.T) {
 	const data = "../../../locomotion"
 	if _, err := os.Stat(data + "/Data/title.dat"); err != nil {
@@ -232,13 +299,22 @@ func TestGhostsOutOfHash(t *testing.T) {
 	}
 	company := trackCompany(b)
 	a.ControllingCompany, b.ControllingCompany = company, company // the ghosts' screen (a ghost mod is the controlling company's)
+	// A train off the map, for the pickup tool's ghost.
+	if _, ok := liftOne(om, company, 0, a, b); !ok {
+		t.Fatal("no train lifted")
+	}
 	off, placed := ghostsOn(b, om, company)
 	t.Logf("company %d: %v", company, placed)
-	if len(placed) < 6 {
+	if len(placed) < 8 {
 		t.Errorf("only %d ghosts placed: %v", len(placed), placed)
 	}
 	if d := sharedDiff(a, b); len(d) != 0 {
 		t.Errorf("with the ghosts up the shared state differs:\n%v", d)
+	}
+	// What the save leaves to the model, compared as held.
+	if !reflect.DeepEqual(a.Entities, b.Entities) || !reflect.DeepEqual(a.Routings, b.Routings) ||
+		!reflect.DeepEqual(a.Industries, b.Industries) || !reflect.DeepEqual(a.Animations, b.Animations) || !reflect.DeepEqual(a.StationNames, b.StationNames) {
+		t.Error("with the ghosts up the entities, routings, industries, animations or stations differ")
 	}
 	if Seeds(a) != Seeds(b) {
 		t.Error("placing the ghosts drew the main rng")
