@@ -53,6 +53,11 @@ verify it, commit, update this file (queue + one tick-log line), stop. Don't sta
 >     window in every language and flags text wider than its widget), then widen or wrap as upstream would.
 >     Joop: "smaller versions of the characters could work": for a label that overflows, first try the game's
 >     smaller font (OpenLoco's small/tiny sprite fonts) or a condensed set of glyphs, before widening the window.
+> (c) N56 option 2, NOT BUILT yet (Joop asked 2026-11-30 where its setting is): the phonetic small text — the setting
+>     "Small text: full characters (larger UI) / phonetic", the variant files ja-JP-kana.yml, zh-CN-pinyin.yml,
+>     zh-TW.yml + zh-TW-bopomofo.yml, zh-HK.yml + zh-HK-jyutping.yml (made ahead by an LLM, keys and format codes
+>     checked by a script; check OpenLoco's language-file licence first), Korean linear jamo at runtime, and the small
+>     embedded pixel sets at Loco sizes for kana, bopomofo and jamo. See N56 below for the full design.
 
 > PRIORITY (Joop 2026-11-15: "fix playability first, the rest can make do"). Ticks take from this order, top down:
 > 1. (step 1 done 2026-11-15: scripts/olref/econ prints a save's economy — compare OpenLoco's monthly autosaves of a
