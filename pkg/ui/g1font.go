@@ -147,8 +147,9 @@ func (f *g1Font) plane(g glyphRef, cache map[int]*ebiten.Image, body bool, sel f
 // Chars 123-150 are unused in the game's fonts (includes {|}~), and anything
 // outside Latin-1 needs the TTF fallback.
 func (f *g1Font) supports(str string) bool {
-	for _, r := range phoneticRunes(str) { // after convertUnicodeToLoco (i18n.LocoChar)
-		if fallbackGlyph(r) != nil || f.extraFor(G1FontMediumNormal, r) != nil {
+	for _, r := range str { // after convertUnicodeToLoco (i18n.LocoChar)
+		// (Hangul with the phonetic tiny text: the small font has it, phonetic.go)
+		if fallbackGlyph(r) != nil || f.extraFor(G1FontMediumNormal, r) != nil || phoneticSmallText && isHangul(r) {
 			continue
 		}
 		if c := i18n.LocoChar(r); c < 32 || c > 255 || (c >= 123 && c <= 150) || (c == '?' && r != '?') {
@@ -162,11 +163,11 @@ func (f *g1Font) supports(str string) bool {
 // returns the advance in pixels. dst may be nil to only measure.
 func (f *g1Font) drawString(dst *ebiten.Image, str string, font, x, y int, scale float64, clr color.Color) int {
 	if dst != nil {
-		y = mapTextY(y, str) // a stretched window's row (rowstretch.go)
+		y = mapTextY(y, str, font) // a stretched window's row (rowstretch.go)
 	}
 	penX, dy := 0, f.tallShift(str, font)
-	for _, r := range phoneticRunes(str) {
-		if g := fallbackGlyph(r); g != nil {
+	for _, r := range phoneticRunes(str, font) {
+		if g := fallbackFor(r, font); g != nil {
 			if dst != nil {
 				op := &ebiten.DrawImageOptions{}
 				op.GeoM.Scale(scale, scale)
@@ -223,7 +224,7 @@ func recordGlyph(key int, x, y float64, clr color.Color) {
 // tallShift is how far a line's Loco glyphs move down when it holds fallback
 // glyphs: onto the fallback's baseline (0 without any).
 func (f *g1Font) tallShift(str string, font int) int {
-	if !hasFallback(str) {
+	if !hasFallbackFont(str, font) {
 		return 0
 	}
 	return fallbackBaseline - f.baseline[font]
@@ -273,9 +274,9 @@ func DrawTextInsetFont(screen *ebiten.Image, str string, font, x, y int, cmap []
 	pal := f.g1.GetPalette()
 	penX := 0
 	dy := f.tallShift(str, font)
-	y = mapTextY(y, str)
-	for _, r := range phoneticRunes(str) {
-		if g := fallbackGlyph(r); g != nil {
+	y = mapTextY(y, str, font)
+	for _, r := range phoneticRunes(str, font) {
+		if g := fallbackFor(r, font); g != nil {
 			drawPlanes(screen, x+penX, y, g.inset, pal[gfx8.Shade(cmap, 6)], g.body, pal[gfx8.Shade(cmap, 4)])
 			recordGlyph(-int(r), float64(x+penX), float64(y), pal[gfx8.Shade(cmap, 4)])
 			penX += g.advance
@@ -317,9 +318,9 @@ func DrawTextOutlinedFont(screen *ebiten.Image, str string, font, x, y int, clr,
 		return 0
 	}
 	penX, dy := 0, f.tallShift(str, font)
-	y = mapTextY(y, str)
-	for _, r := range phoneticRunes(str) {
-		if g := fallbackGlyph(r); g != nil {
+	y = mapTextY(y, str, font)
+	for _, r := range phoneticRunes(str, font) {
+		if g := fallbackFor(r, font); g != nil {
 			drawPlanes(screen, x+penX, y, g.outline, outlineClr, g.body, clr)
 			recordGlyph(-int(r), float64(x+penX), float64(y), clr)
 			penX += g.advance

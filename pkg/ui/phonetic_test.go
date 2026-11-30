@@ -28,13 +28,19 @@ func TestPhoneticRunes(t *testing.T) {
 		"ㅐ":       "ㅏㅣ",        // a compatibility jamo
 		"가힣":      "ㄱㅏㅎㅣㅎ",     // the first and last syllables
 	} {
-		if got := phoneticRunes(in); got != want {
+		if got := phoneticRunes(in, G1FontSmall); got != want {
 			t.Errorf("phoneticRunes(%q) = %q, want %q", in, got, want)
 		}
 	}
 	SetPhoneticText(false)
-	if got := phoneticRunes("한국어"); got != "한국어" {
+	if got := phoneticRunes("한국어", G1FontSmall); got != "한국어" {
 		t.Errorf("off: %q", got)
+	}
+	SetPhoneticText(true)
+	for _, font := range []int{G1FontMediumNormal, G1FontMediumBold, G1FontLarge} {
+		if got := phoneticRunes("한국어", font); got != "한국어" {
+			t.Errorf("font %d (only the small font is phonetic): %q", font, got)
+		}
 	}
 }
 
@@ -59,7 +65,7 @@ func TestJamoDesigns(t *testing.T) {
 	SetPhoneticText(true)
 	defer SetPhoneticText(false)
 	for s := rune(hangulFirst); s <= hangulLast; s++ {
-		for _, j := range phoneticRunes(string(s)) {
+		for _, j := range phoneticRunes(string(s), G1FontSmall) {
 			if jamoMedium[j] == nil {
 				t.Fatalf("%c writes %c, which has no glyph", s, j)
 			}
@@ -88,13 +94,20 @@ func TestJamoGlyphs(t *testing.T) {
 	defer SetPhoneticText(false)
 	SetPhoneticText(true)
 	const s = "설정 - 컨트롤"
-	for font := 0; font < 4; font++ {
-		if h := TextLineHeight(s, font); h != g1FontHeight(font) {
-			t.Errorf("font %d: line height %d, want %d", font, h, g1FontHeight(font))
+	// the small font phonetic at its own line height; the others full
+	// characters (the fallback's taller lines, where a fallback font is found)
+	if h := TextLineHeight(s, G1FontSmall); h != g1FontHeight(G1FontSmall) || hasFallbackFont(s, G1FontSmall) {
+		t.Errorf("small font: line height %d, want %d", h, g1FontHeight(G1FontSmall))
+	}
+	if fallbackGlyph('설') != nil {
+		for _, font := range []int{G1FontMediumNormal, G1FontMediumBold, G1FontLarge} {
+			if !hasFallbackFont(s, font) {
+				t.Errorf("font %d: %q not in full characters", font, s)
+			}
 		}
 	}
-	if hasFallback(s) || !f.supports(s) {
-		t.Errorf("phonetic %q: fallback %v, supported %v", s, hasFallback(s), f.supports(s))
+	if !f.supports(s) {
+		t.Errorf("phonetic %q not supported", s)
 	}
 	if !typableWide('한') {
 		t.Error("Hangul not typable in phonetic mode")

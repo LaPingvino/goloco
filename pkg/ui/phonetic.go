@@ -4,9 +4,10 @@ import (
 	"github.com/LaPingvino/goloco/pkg/assets"
 )
 
-// Phonetic small text (LOOP.md N56 option 2, LANGUAGES (c)) — a deliberate
-// deviation, the player's choice in Options (Regional: "Small text"). With it
-// on, Korean is drawn in the Loco fonts' own sizes instead of 16 px Unifont:
+// Phonetic tiny text (LOOP.md N56 option 2, LANGUAGES (c)) — a deliberate
+// deviation, the player's choice in Options (Regional: "Tiny text"). With it
+// on, Korean in the small font (the tiniest; the medium and large fonts keep
+// full characters from the 16 px fallback) is drawn at the font's own size:
 // each Hangul syllable is taken apart into its letters (jamo) by Unicode
 // arithmetic and the letters are written one after the other (풀어쓰기, the
 // linear writing proposed by Ju Si-gyeong; known, not common practice — a
@@ -80,10 +81,17 @@ func appendJamo(out []rune, r rune) []rune {
 	return append(out, r)
 }
 
-// phoneticRunes is str as the text functions draw and measure it: with the
-// phonetic small text on, its Hangul as basic letters; str itself otherwise.
-func phoneticRunes(str string) string {
-	if !phoneticSmallText {
+// phoneticFont: the phonetic text is on and font is the small font — the
+// only one it applies to (Joop 2026-11-30: "ONLY use it for the TINIEST font,
+// the rest has a way to make normal size work": the medium and large fonts
+// keep full characters from the fallback font, lines growing as needed).
+func phoneticFont(font int) bool { return phoneticSmallText && font == G1FontSmall }
+
+// phoneticRunes is str as the text functions draw and measure it in font: in
+// the small font with the phonetic text on, its Hangul as basic letters; str
+// itself otherwise.
+func phoneticRunes(str string, font int) string {
+	if !phoneticFont(font) {
 		return str
 	}
 	i := 0

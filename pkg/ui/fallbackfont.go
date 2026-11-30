@@ -82,10 +82,16 @@ func setFallbackSource(s glyphSource) {
 // gives "?"), above Latin-1 — the Loco code page's own range stays Loco, and
 // so do goloco's own letters (g1extra.go: Ə keeps a 10 px line).
 func needsFallback(r rune) bool {
-	if phoneticSmallText && isHangul(r) { // phonetic.go: drawn as the font's own letters
-		return false
-	}
 	return r > 0xFF && i18n.LocoChar(r) == '?' && !i18n.HasOwnGlyph(r)
+}
+
+// fallbackFor is fallbackGlyph for a rune drawn in font: none for the
+// phonetic text's letters in the small font (phonetic.go: the font's own).
+func fallbackFor(r rune, font int) *fbGlyph {
+	if phoneticFont(font) && isHangul(r) {
+		return nil
+	}
+	return fallbackGlyph(r)
 }
 
 // fallbackGlyph is r's fallback glyph, nil when r has a Loco glyph or no
@@ -160,9 +166,14 @@ func framedMasks(b glyphBits) (body, outline, inset *image.Alpha) {
 // hasFallback reports whether str holds a rune drawn from the fallback font:
 // its line is then fallbackLineH tall and the Loco glyphs move down onto
 // the fallback's baseline.
-func hasFallback(str string) bool {
-	for _, r := range phoneticRunes(str) {
-		if fallbackGlyph(r) != nil {
+//
+// hasFallback is for text in a medium or large font; hasFallbackFont for a
+// font (the small font's Hangul is phonetic, phonetic.go).
+func hasFallback(str string) bool { return hasFallbackFont(str, G1FontMediumNormal) }
+
+func hasFallbackFont(str string, font int) bool {
+	for _, r := range phoneticRunes(str, font) {
+		if fallbackFor(r, font) != nil {
 			return true
 		}
 	}
@@ -172,7 +183,7 @@ func hasFallback(str string) bool {
 // TextLineHeight is the line height of str in a G1 font: the font's own, or
 // the fallback's when str has a fallback glyph (never less than the font's).
 func TextLineHeight(str string, font int) int {
-	if hasFallback(str) {
+	if hasFallbackFont(str, font) {
 		return max(g1FontHeight(font), fallbackLineH)
 	}
 	return g1FontHeight(font)

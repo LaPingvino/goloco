@@ -94,13 +94,13 @@ var activeTextRows *textRows
 
 // mapTextY is the y a text line drawn at y goes to while a stretched window
 // draws (y itself otherwise), noting the line's row and whether it is tall.
-func mapTextY(y int, str string) int {
+func mapTextY(y int, str string, font int) int {
 	t := activeTextRows
 	if t == nil || str == "" {
 		return y
 	}
 	rel := y - t.oy
-	t.rows[rel] = t.rows[rel] || hasFallback(str)
+	t.rows[rel] = t.rows[rel] || hasFallbackFont(str, font)
 	return t.oy + t.s.m(rel)
 }
 

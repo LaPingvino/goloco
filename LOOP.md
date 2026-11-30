@@ -63,21 +63,26 @@ verify it, commit, update this file (queue + one tick-log line), stop. Don't sta
 >     their quotes and {COLOUR …}. LEFT: fallback-script text (ru-RU, ko-KR: 13 overflows the test logs) can't step down
 >     in the Loco fonts — with (c); windows the harness can't open (vehicle, map, construction, news, scenario select)
 >     are unchecked; no window was widened.
-> (c) N56 option 2, the phonetic small text. STEP 1 DONE 2026-11-30 (setting + Korean):
->     - Options, Regional: a "Small text:" row under the currency checkboxes, "Full characters (larger UI)" /
+> (c) N56 option 2, the phonetic tiny text. STEP 1 DONE 2026-11-30 (setting + Korean). Joop's correction the same
+>     day: "ONLY use it for the TINIEST font, the rest has a way to make normal size work" — so it applies to text in
+>     G1FontSmall only; medium, bold and large keep full characters from the Unifont fallback (taller lines, the
+>     UI-sizing path). A label FitFont steps down to the small font goes phonetic there.
+>     - Options, Regional: a "Tiny text:" row under the currency checkboxes, "Full characters" /
 >       "Phonetic" (i18n.T keys options.small_text*, English for every pack as goloco's other new strings); the tab
 >       15 px taller (366×182). Saved in goloco.yml (smallText: full|phonetic), default full; GOLOCO_SMALL_TEXT=
 >       phonetic|full overrides it (shots without touching the config).
->     - pkg/ui phonetic.go: with it on, Hangul (syllables and compatibility jamo) is drawn and measured as linear
+>     - pkg/ui phonetic.go: with it on, small-font Hangul (syllables and compatibility jamo) is drawn and measured as linear
 >       jamo (풀어쓰기): syllable = (L·21+V)·28+T from U+AC00, doubles/clusters/compound vowels as basic letters
->       (ㄲ=ㄱㄱ, ㄳ=ㄱㅅ, ㅘ=ㅗㅏ, ㅐ=ㅏㅣ), so 24 letters. Text is stored unchanged; drawString / inset / outlined /
->       charWidth / supports / hasFallback see the letters, so UI strings, news (FromLocoBytes) and typed names all
->       go phonetic, and Hangul is typable in phonetic mode without Unifont. Pixels are goloco's own: small (cap
+>       (ㄲ=ㄱㄱ, ㄳ=ㄱㅅ, ㅘ=ㅗㅏ, ㅐ=ㅏㅣ), so 24 letters. Text is stored unchanged; the decision is per font
+>       (phoneticFont, fallbackFor, hasFallbackFont, mapTextY/tallShift/charWidth take the font), so UI strings, news
+>       (FromLocoBytes) and typed names go phonetic wherever they are drawn small (the news window's date line, the
+>       small labels); Hangul is typable in phonetic mode even without Unifont. Pixels are goloco's own: small (cap
 >       rows 1–5) and medium (1–8) drawn by hand, bold = medium with upright strokes doubled, large = medium over 14
 >       rows with 3 px stems; outline/inset planes by g1extra's element() rule. ㅇ is an x-height circle (at cap
 >       height it read as 0: "1월" → "10ㅜ12"); ㅡ on the baseline (higher it reads as a hyphen).
->     - Measured (TestTextFitsEveryLanguage, now with a ko-KR phonetic pass asserting no fallback glyph and Loco
->       line heights): ko-KR 2 fallback overflows (full) → 0 (phonetic). The Edit Shortcut lines now step down a
+>     - Measured (TestTextFitsEveryLanguage, now with a ko-KR phonetic pass: small-font runs phonetic at 6 px lines,
+>       Hangul in other fonts in full characters): ko-KR 2 fallback overflows (full) → 0 (phonetic: both labels step
+>       down to the small font and go phonetic there; 181 runs stay full characters). The Edit Shortcut lines now step down a
 >       font when too wide (FitFont), which fixed the last one. en-GB: glyph log and every harness PNG identical except
 >       the new row in Options/Regional (log diff: only added lines in options/tab3).
 >     - LEFT: Joop to judge the letters (ㄹ/ㅓ next to digits, ㅇ, the large font has no serifs); sim labels.go
@@ -2904,3 +2909,7 @@ annotate the windows already ported, then put the real figure in docs/STATUS.md.
   default full) and Korean as linear jamo at Loco sizes (pkg/ui phonetic.go: 24 own letters × 4 fonts, decomposed
   by Unicode arithmetic at draw/measure time: UI, news, typed names). ko-KR phonetic: no Unifont, Loco line
   heights, 0 overflows (full: 2); en-GB identical but the new row. Licence answer for the variant files in (c).
+- 2026-11-30 (LANGUAGES (c), Joop's correction) — the phonetic text only for the tiniest font (G1FontSmall): the
+  decision per font (phoneticRunes/fallbackFor/hasFallbackFont/mapTextY take it); medium/bold/large keep Unifont.
+  Option renamed "Tiny text: Full characters / Phonetic". Shots: the news (large) in full Hangul, its small date
+  line phonetic; ko-KR Options' overlong label stepped down to small and phonetic.

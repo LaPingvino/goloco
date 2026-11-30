@@ -324,40 +324,43 @@ func textFitsEveryLanguage(t *testing.T) {
 	phoneticFits(t, screen, en)
 }
 
-// phoneticFits is the ko-KR pass with the phonetic small text on (phonetic.go,
-// LOOP.md LANGUAGES (c)): no glyph from the 16 px fallback, every run at its
-// Loco font's line height (no 18 px lines), and the runs fit as every Loco
-// font's text must.
+// phoneticFits is the ko-KR pass with the phonetic tiny text on (phonetic.go,
+// LOOP.md LANGUAGES (c)): every small-font run phonetic at the small font's
+// line height, every other run with Hangul in full characters; runs in the
+// Loco fonts fit as they must, fallback text overflowing is logged.
 func phoneticFits(t *testing.T, screen *ebiten.Image, en map[string]fitRec) {
 	SetPhoneticText(true)
 	defer SetPhoneticText(false)
 	if err := i18n.Load("ko-KR"); err != nil {
 		t.Fatal(err)
 	}
-	n := 0
+	n, small, full := 0, 0, 0
 	for _, fw := range fitWindows() {
 		w := openSafe(t, fw)
 		if w == nil {
 			continue
 		}
-		runs, clipped, glyphs := recordWindow(w, screen)
-		for _, g := range glyphs {
-			var key int
-			fmt.Sscan(g, &key)
-			if key < 0 && key > -(1<<24) { // a fallback glyph's key: −rune
-				t.Errorf("ko-KR phonetic %s: fallback glyph %q", fw.name, rune(-key))
-			}
-		}
+		runs, clipped, _ := recordWindow(w, screen)
 		for _, r := range runs {
-			if h := TextLineHeight(r.str, r.font); h != g1FontHeight(r.font) {
-				t.Errorf("ko-KR phonetic %s: %q is %d px tall", fw.name, r.str, h)
+			switch {
+			case r.font == G1FontSmall:
+				small++
+				if h := TextLineHeight(r.str, r.font); h != g1FontHeight(r.font) || hasFallbackFont(r.str, r.font) {
+					t.Errorf("ko-KR phonetic %s: small %q is %d px tall", fw.name, r.str, h)
+				}
+			case hasFallback(r.str):
+				full++
 			}
 		}
 		e := en[fw.name]
 		for _, s := range fitIssues(w.Base(), runs, e.runs, clipped, e.clipped) {
-			t.Errorf("ko-KR phonetic %s: %s", fw.name, s)
+			if hasFallback(s) {
+				t.Logf("ko-KR phonetic %s: %s", fw.name, s)
+			} else {
+				t.Errorf("ko-KR phonetic %s: %s", fw.name, s)
+			}
 			n++
 		}
 	}
-	t.Logf("ko-KR phonetic: %d overflows", n)
+	t.Logf("ko-KR phonetic: %d small-font runs phonetic, %d runs in full characters, %d overflows", small, full, n)
 }
