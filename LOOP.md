@@ -51,6 +51,8 @@ verify it, commit, update this file (queue + one tick-log line), stop. Don't sta
 >     against the font tables.
 > (b) Other languages outgrow some boxes: list the windows where a translation overflows (a test that renders each
 >     window in every language and flags text wider than its widget), then widen or wrap as upstream would.
+>     Joop: "smaller versions of the characters could work": for a label that overflows, first try the game's
+>     smaller font (OpenLoco's small/tiny sprite fonts) or a condensed set of glyphs, before widening the window.
 
 > PRIORITY (Joop 2026-11-15: "fix playability first, the rest can make do"). Ticks take from this order, top down:
 > 1. (step 1 done 2026-11-15: scripts/olref/econ prints a save's economy — compare OpenLoco's monthly autosaves of a
