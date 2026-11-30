@@ -302,12 +302,20 @@ func textFitsEveryLanguage(t *testing.T) {
 				continue
 			}
 			runs, clipped, _ := recordWindow(w, screen)
+			if lang.Locale == "ru-RU" { // Cyrillic: goloco's own letters (g1cyrillic.go), Loco line heights
+				for _, r := range runs {
+					if h := TextLineHeight(r.str, r.font); hasFallbackFont(r.str, r.font) || h != g1FontHeight(r.font) {
+						t.Errorf("ru-RU %s: %q from the fallback font, %d px tall", fw.name, r.str, h)
+					}
+				}
+			}
 			e := en[fw.name]
 			for _, s := range fitIssues(w.Base(), runs, e.runs, clipped, e.clipped) {
-				// Text in the fallback font (Cyrillic, Hangul, CJK: 16 px
-				// Unifont) has no smaller Loco font to step down to — the
-				// small phonetic text is LOOP.md LANGUAGES (c). Logged, not
-				// failed; everything in the Loco fonts must fit.
+				// Text in the fallback font (Hangul, CJK: 16 px Unifont)
+				// has no smaller Loco font to step down to — the phonetic
+				// tiny text is LOOP.md LANGUAGES (c); Cyrillic is in the
+				// Loco fonts now (d). Logged, not failed; everything in the
+				// Loco fonts must fit.
 				if hasFallback(s) {
 					report = append(report, fmt.Sprintf("%s %s: %s", lang.Locale, fw.name, s))
 				} else {

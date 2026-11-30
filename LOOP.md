@@ -100,6 +100,18 @@ verify it, commit, update this file (queue + one tick-log line), stop. Don't sta
 >     new exposure; (2) upstream has no zh-TW or zh-HK pack: those base files would be new translations (goloco's
 >     own, MIT), not derived copies.
 
+> (d) DONE 2026-11-30 (Joop: "Russian letters are way too big … that font needs to be drawn smaller for all
+>     languages where we use it"): the Russian alphabet (66 letters, Ё ё included) in all four Loco fonts, built at
+>     load from the fonts' own glyphs (pkg/ui g1cyrillic.go): А В Е К М Н О Р С Т Х а е о р с у х Ё ё З(3) б(6) Ь(b) as the Latin/digit glyph, the rest
+>     mirrored/turned/combined (Я=R mirrored, И=N mirrored, Г=L flipped, Л=V turned (Λ), Ч=h turned, Э, Ш=m turned
+>     and stretched, Б, Ж=K+K mirrored, Ф, Ю, П, Ц Щ with tails, Д, Ъ Ы, Й with goloco's breve, У=y raised), the
+>     small-caps lowercase squashed to the x-height. Registered as own glyphs (kept as themselves in memory; "?" in
+>     the 8-bit save fields as before). Only ru-RU uses a non-Latin alphabet (no Greek, Armenian … in the packs).
+>     ru-RU: 11 overflows → 0, no fallback glyph, Loco line heights (TestTextFitsEveryLanguage asserts it);
+>     en-GB glyph log identical. Specimen: TestCyrillicSpecimen (GOLOCO_CYRILLIC_SHOTS=dir).
+>     LEFT: Joop to judge (Л as Λ; bold Ф is a blob; the large font's composed letters have no serifs where
+>     Latin had none to borrow); Ukrainian/other Cyrillic letters (і ї є ґ ў) not built — no pack uses them.
+
 > PRIORITY (Joop 2026-11-15: "fix playability first, the rest can make do"). Ticks take from this order, top down:
 > 1. (step 1 done 2026-11-15: scripts/olref/econ prints a save's economy — compare OpenLoco's monthly autosaves of a
 >    save played on with goloco's (gosave -ticks N / its autosaves); next: run both from p-save's Weatherworld save,
@@ -2913,3 +2925,5 @@ annotate the windows already ported, then put the real figure in docs/STATUS.md.
   decision per font (phoneticRunes/fallbackFor/hasFallbackFont/mapTextY take it); medium/bold/large keep Unifont.
   Option renamed "Tiny text: Full characters / Phonetic". Shots: the news (large) in full Hangul, its small date
   line phonetic; ko-KR Options' overlong label stepped down to small and phonetic.
+- 2026-11-30 (LANGUAGES (d), Joop: Russian too big) — the Russian alphabet in the four Loco fonts from the fonts'
+  own glyphs (g1cyrillic.go); ru-RU at Loco line heights, 11 → 0 overflows, en-GB identical.
