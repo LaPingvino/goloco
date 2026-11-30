@@ -45,6 +45,13 @@ verify it, commit, update this file (queue + one tick-log line), stop. Don't sta
 
 ## Queue (top = next)
 
+> LANGUAGES (Joop 2026-11-30, after trying them: "a great start!"):
+> (a) Azerbaijani (az-AZ): the schwa-like letter ə/Ə doesn't fit, so the sprite fonts lack the glyph. Add ə/Ə to the
+>     fonts (drawn like OpenLoco's own extra letters, or mapped as upstream does) and check every language's letters
+>     against the font tables.
+> (b) Other languages outgrow some boxes: list the windows where a translation overflows (a test that renders each
+>     window in every language and flags text wider than its widget), then widen or wrap as upstream would.
+
 > PRIORITY (Joop 2026-11-15: "fix playability first, the rest can make do"). Ticks take from this order, top down:
 > 1. (step 1 done 2026-11-15: scripts/olref/econ prints a save's economy — compare OpenLoco's monthly autosaves of a
 >    save played on with goloco's (gosave -ticks N / its autosaves); next: run both from p-save's Weatherworld save,
