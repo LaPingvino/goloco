@@ -287,6 +287,13 @@ func NewGame() *Game {
 	} else {
 		log.Printf("[Game] Language: %s (%s)", i18n.Locale(), i18n.NativeName())
 	}
+	// goloco's Small text (Options, Regional): full characters unless
+	// goloco.yml says phonetic; GOLOCO_SMALL_TEXT overrides it (shots).
+	small := os.Getenv("GOLOCO_SMALL_TEXT")
+	if small == "" {
+		small = golocoConfigValue("smallText")
+	}
+	ui.SetPhoneticText(small == smallTextValue(true))
 
 	// Initialize fonts
 	log.Println("[Game] Loading fonts...")

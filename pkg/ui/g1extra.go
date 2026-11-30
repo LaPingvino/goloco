@@ -407,6 +407,7 @@ func (f *g1Font) buildExtraGlyphs() {
 		}
 		f.extra[r] = g
 	}
+	f.buildJamoGlyphs()
 }
 
 // compose builds one letter's body in a font.

@@ -117,6 +117,11 @@ var englishFallback = map[string]string{
 	"month.10": "October",
 	"month.11": "November",
 	"month.12": "December",
+
+	// goloco's Options, Regional: the phonetic small text (pkg/ui phonetic.go).
+	"options.small_text":          "Small text:",
+	"options.small_text_full":     "Full characters (larger UI)",
+	"options.small_text_phonetic": "Phonetic",
 }
 
 // T returns the localised UI string for key. Resolution order: active pack text

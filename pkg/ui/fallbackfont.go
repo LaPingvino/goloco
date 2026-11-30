@@ -82,6 +82,9 @@ func setFallbackSource(s glyphSource) {
 // gives "?"), above Latin-1 — the Loco code page's own range stays Loco, and
 // so do goloco's own letters (g1extra.go: Ə keeps a 10 px line).
 func needsFallback(r rune) bool {
+	if phoneticSmallText && isHangul(r) { // phonetic.go: drawn as the font's own letters
+		return false
+	}
 	return r > 0xFF && i18n.LocoChar(r) == '?' && !i18n.HasOwnGlyph(r)
 }
 
@@ -158,7 +161,7 @@ func framedMasks(b glyphBits) (body, outline, inset *image.Alpha) {
 // its line is then fallbackLineH tall and the Loco glyphs move down onto
 // the fallback's baseline.
 func hasFallback(str string) bool {
-	for _, r := range str {
+	for _, r := range phoneticRunes(str) {
 		if fallbackGlyph(r) != nil {
 			return true
 		}

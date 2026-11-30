@@ -288,12 +288,13 @@ func (w *EditShortcutWindow) Draw(screen *ebiten.Image) {
 	})
 	DrawWindowCaption(screen, w.X+1, w.Y+1, w.W-2, i18n.Label(i18n.ChangeKeyboardShortcut))
 	centred := func(s string, y int, c any) {
-		tw, _ := MeasureTextBold(s)
+		// a line wider than the window steps down a font (textfit.go)
+		tw := MeasureTextFont(s, FitFont(s, G1FontMediumBold, w.W-8))
 		col := pal[paletteBlack0]
 		if c != nil {
 			col = pal[gfx8.Shade(sec, 9)]
 		}
-		DrawTextBold(screen, s, w.X+4+(w.W-8-1)/2-tw/2, w.Y+y, col)
+		DrawTextBoldFit(screen, s, w.X+4+(w.W-8-1)/2-tw/2, w.Y+y, w.W-8, col)
 	}
 	centred(i18n.Label(i18n.ChangeKeyboardShortcutDesc), 20, true)                                   // {COLOUR WINDOW_2}
 	centred(strings.Replace(i18n.Label(i18n.BlackQuotedStringid), "{STRINGID}", w.Name, 1), 34, nil) // black_quoted_stringid

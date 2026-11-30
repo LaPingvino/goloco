@@ -101,6 +101,14 @@ func (g *Game) openOptionsWindow() {
 				log.Printf("[Options] saving the language: %v", err)
 			}
 		}
+		// Small text (goloco's, pkg/ui phonetic.go): kept in goloco.yml.
+		w.PhoneticText = ui.PhoneticText()
+		w.OnPhoneticText = func(on bool) {
+			ui.SetPhoneticText(on)
+			if err := setGolocoConfigValues([][2]string{{"smallText", smallTextValue(on)}}); err != nil {
+				log.Printf("[Options] saving the small text: %v", err)
+			}
+		}
 		w.OnPreferredCurrency = func(dat string) { // preferredCurrencyDropdown
 			g.preferredCurrency = dat
 			g.loadPreferredCurrencyAlways()
@@ -293,4 +301,12 @@ func (g *Game) loadPreferredCurrencyNewGame() {
 		return
 	}
 	g.loadPreferredCurrency()
+}
+
+// smallTextValue is goloco.yml's smallText: "phonetic" or "full".
+func smallTextValue(phonetic bool) string {
+	if phonetic {
+		return "phonetic"
+	}
+	return "full"
 }

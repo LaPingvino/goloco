@@ -363,6 +363,8 @@ func (w *OptionsWindow) frameWidgets() []BVWidget {
 			add(fhDropdown(183, y, 173, 12)...)
 		}
 		add(fhW(10, 134, 346, 12), fhW(10, 148, 346, 12))
+		add(fhW(10, optSmallTextY, 173, 12)) // goloco's Small text row
+		add(fhDropdown(183, optSmallTextY, 173, 12)...)
 	case OptTabControls:
 		for i := range 5 {
 			add(fhW(10, 49+15*i, 346, 12))

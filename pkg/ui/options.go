@@ -63,7 +63,7 @@ const (
 // optTabSize is each tab namespace's kWindowSize; optTabCaption() its caption
 // (en-GB).
 var (
-	optTabSize = [7][2]int{{400, 151}, {400, 218}, {optW, optH}, {366, 167}, {366, 144}, {420, 187}, {420, optMiscH}}
+	optTabSize = [7][2]int{{400, 151}, {400, 218}, {optW, optH}, {366, 167 + optSmallTextH}, {366, 144}, {420, 187}, {420, optMiscH}}
 
 	// Controls tab checkboxes (Controls::_widgets) and the Customize Keys button.
 
@@ -184,6 +184,10 @@ type OptionsWindow struct {
 	Languages  []string
 	Language   int
 	OnLanguage func(i int)
+	// PhoneticText is goloco's "Small text" row (phonetic.go): false full
+	// characters, true phonetic; OnPhoneticText is told a choice.
+	PhoneticText   bool
+	OnPhoneticText func(bool)
 	// OpenDropdown shows a dropdown for the window (the game's single
 	// dropdown); nil: the Regional dropdowns don't open.
 	OpenDropdown func(*DropdownMenu)
@@ -223,6 +227,19 @@ var (
 	// optFrameStyles are windowFrameStyleGradient / Solid / Translucent.
 	optFrameStyles = []string{"Gradient (default)", "Solid colour", "Translucent colour"}
 )
+
+// The Regional tab's "Small text" row (goloco's: phonetic.go, LOOP.md N56
+// option 2) under the currency checkboxes: a label and a dropdown as the
+// rows above, the window taller by optSmallTextH.
+const (
+	optSmallTextY = 163
+	optSmallTextH = 15
+)
+
+// optSmallTextItems are the row's choices: full characters, phonetic.
+func optSmallTextItems() [2]string {
+	return [2]string{i18n.T("options.small_text_full"), i18n.T("options.small_text_phonetic")}
+}
 
 // optRegionalRows are the Regional tab's labelled rows (Options.cpp Regional
 // widgets): their y and their StringIds label (drawn in the active language).
@@ -620,6 +637,22 @@ func (w *OptionsWindow) handleClick(px, py int) {
 			}
 			w.OpenDropdown(d)
 		}
+		// The Small text row (goloco's): full characters / phonetic.
+		if dropdownPress(&w.WinBase, [4]int{183, optSmallTextY, 173, 12}, px, py) && w.OpenDropdown != nil {
+			it := optSmallTextItems()
+			d := NewDropdownShow(w.X+183, w.Y+optSmallTextY, 173-1-4, 11, w.Colour,
+				[]DropdownItem{{Text: it[0], Selected: !w.PhoneticText, MoveX10: true}, {Text: it[1], Selected: w.PhoneticText, MoveX10: true}}, w.screenW(), w.screenH())
+			d.OnSelect = func(i int) {
+				if i < 0 || i > 1 {
+					return
+				}
+				w.PhoneticText = i == 1
+				if w.OnPhoneticText != nil {
+					w.OnPhoneticText(w.PhoneticText)
+				}
+			}
+			w.OpenDropdown(d)
+		}
 		// heightsLabelsMouseDown: Units / Real Values, the current one selected.
 		if r := optRegionalRows[2]; dropdownPress(&w.WinBase, [4]int{183, r.y, 173, 12}, px, py) && w.OpenDropdown != nil {
 			d := NewDropdownShow(w.X+183, w.Y+r.y, 173-1-4, 11, w.Colour,
@@ -767,6 +800,8 @@ func (w *OptionsWindow) Draw(screen *ebiten.Image) {
 				for _, r := range optRegionalRows {
 					optDropdown(rt, &w.WinBase, 183, r.y, 173, sec)
 				}
+				// goloco's Small text row
+				optDropdown(rt, &w.WinBase, 183, optSmallTextY, 173, sec)
 				for i := range 2 { // Checkboxes at (10, 134) and (10, 148)
 					y := 134 + 14*i
 					gfx8.FillRectInset(rt, 10, y, 10+10-1, y+10-1, gfx8.InsetColour{Map: sec}, gfx8.InsetBorderInset|gfx8.InsetFillDarker)
@@ -1008,6 +1043,14 @@ func (w *OptionsWindow) Draw(screen *ebiten.Image) {
 			}
 			DrawTextBoldFit(screen, l, w.X+10+10+4, w.Y+y, w.W-10-10-4-4, text)
 		}
+		// The Small text row (goloco's), drawn as the rows above.
+		DrawTextBoldFit(screen, i18n.T("options.small_text"), w.X+10, w.Y+optSmallTextY, 183-10-4, text)
+		v := optSmallTextItems()[0]
+		if w.PhoneticText {
+			v = optSmallTextItems()[1]
+		}
+		DrawTextBoldFit(screen, v, w.X+183+1, w.Y+optSmallTextY+1, 173-2-12, black)
+		DrawTextBold(screen, arrow, w.X+183+173-12+(11-1)/2-aw/2, w.Y+optSmallTextY+1, black)
 		return
 	}
 	if w.Tab != OptTabAudio {

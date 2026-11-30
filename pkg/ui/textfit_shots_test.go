@@ -13,7 +13,8 @@ import (
 )
 
 // TestTextFitShots saves every harness window in some languages as PNGs, to
-// look at (GOLOCO_TEXTFIT_SHOTS=dir; GOLOCO_TEXTFIT_LANGS=de-DE,az-AZ …).
+// look at (GOLOCO_TEXTFIT_SHOTS=dir; GOLOCO_TEXTFIT_LANGS=de-DE,az-AZ …;
+// GOLOCO_TEXTFIT_PHONETIC=1 with the phonetic small text on).
 func TestTextFitShots(t *testing.T) {
 	dir := os.Getenv("GOLOCO_TEXTFIT_SHOTS")
 	if dir == "" {
@@ -25,6 +26,10 @@ func TestTextFitShots(t *testing.T) {
 		langs = []string{"en-GB", "de-DE", "az-AZ", "fr-FR", "cs-CZ", "pl-PL"}
 	}
 	defer i18n.Load("en-GB")
+	if os.Getenv("GOLOCO_TEXTFIT_PHONETIC") != "" { // the phonetic small text (phonetic.go)
+		SetPhoneticText(true)
+		defer SetPhoneticText(false)
+	}
 	inGame(t, func() {
 		for _, lang := range langs {
 			if err := i18n.Load(lang); err != nil {

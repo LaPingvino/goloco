@@ -147,7 +147,7 @@ func (f *g1Font) plane(g glyphRef, cache map[int]*ebiten.Image, body bool, sel f
 // Chars 123-150 are unused in the game's fonts (includes {|}~), and anything
 // outside Latin-1 needs the TTF fallback.
 func (f *g1Font) supports(str string) bool {
-	for _, r := range str { // after convertUnicodeToLoco (i18n.LocoChar)
+	for _, r := range phoneticRunes(str) { // after convertUnicodeToLoco (i18n.LocoChar)
 		if fallbackGlyph(r) != nil || f.extraFor(G1FontMediumNormal, r) != nil {
 			continue
 		}
@@ -165,7 +165,7 @@ func (f *g1Font) drawString(dst *ebiten.Image, str string, font, x, y int, scale
 		y = mapTextY(y, str) // a stretched window's row (rowstretch.go)
 	}
 	penX, dy := 0, f.tallShift(str, font)
-	for _, r := range str {
+	for _, r := range phoneticRunes(str) {
 		if g := fallbackGlyph(r); g != nil {
 			if dst != nil {
 				op := &ebiten.DrawImageOptions{}
@@ -274,7 +274,7 @@ func DrawTextInsetFont(screen *ebiten.Image, str string, font, x, y int, cmap []
 	penX := 0
 	dy := f.tallShift(str, font)
 	y = mapTextY(y, str)
-	for _, r := range str {
+	for _, r := range phoneticRunes(str) {
 		if g := fallbackGlyph(r); g != nil {
 			drawPlanes(screen, x+penX, y, g.inset, pal[gfx8.Shade(cmap, 6)], g.body, pal[gfx8.Shade(cmap, 4)])
 			recordGlyph(-int(r), float64(x+penX), float64(y), pal[gfx8.Shade(cmap, 4)])
@@ -318,7 +318,7 @@ func DrawTextOutlinedFont(screen *ebiten.Image, str string, font, x, y int, clr,
 	}
 	penX, dy := 0, f.tallShift(str, font)
 	y = mapTextY(y, str)
-	for _, r := range str {
+	for _, r := range phoneticRunes(str) {
 		if g := fallbackGlyph(r); g != nil {
 			drawPlanes(screen, x+penX, y, g.outline, outlineClr, g.body, clr)
 			recordGlyph(-int(r), float64(x+penX), float64(y), clr)

@@ -66,7 +66,11 @@ func (s *InputSession) Type(r rune) {
 // the fallback font draws, so names can be typed in Japanese, Russian …
 // (saved as "?" in the 8-bit tables, the text itself in goloco's own chunk).
 // goloco's own letters (g1extra.go: ə, ş …) are typed as themselves too.
-func typableWide(r rune) bool { return fallbackGlyph(r) != nil || i18n.HasOwnGlyph(r) }
+// With the phonetic small text on (phonetic.go), Hangul is typed too: drawn
+// as the fonts' own letters, the syllables kept as typed.
+func typableWide(r rune) bool {
+	return fallbackGlyph(r) != nil || i18n.HasOwnGlyph(r) || phoneticSmallText && isHangul(r)
+}
 
 // Key is handleInput for an editing key.
 func (s *InputSession) Key(k int) {

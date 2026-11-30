@@ -63,11 +63,37 @@ verify it, commit, update this file (queue + one tick-log line), stop. Don't sta
 >     their quotes and {COLOUR …}. LEFT: fallback-script text (ru-RU, ko-KR: 13 overflows the test logs) can't step down
 >     in the Loco fonts — with (c); windows the harness can't open (vehicle, map, construction, news, scenario select)
 >     are unchecked; no window was widened.
-> (c) N56 option 2, NOT BUILT yet (Joop asked 2026-11-30 where its setting is): the phonetic small text — the setting
->     "Small text: full characters (larger UI) / phonetic", the variant files ja-JP-kana.yml, zh-CN-pinyin.yml,
->     zh-TW.yml + zh-TW-bopomofo.yml, zh-HK.yml + zh-HK-jyutping.yml (made ahead by an LLM, keys and format codes
->     checked by a script; check OpenLoco's language-file licence first), Korean linear jamo at runtime, and the small
->     embedded pixel sets at Loco sizes for kana, bopomofo and jamo. See N56 below for the full design.
+> (c) N56 option 2, the phonetic small text. STEP 1 DONE 2026-11-30 (setting + Korean):
+>     - Options, Regional: a "Small text:" row under the currency checkboxes, "Full characters (larger UI)" /
+>       "Phonetic" (i18n.T keys options.small_text*, English for every pack as goloco's other new strings); the tab
+>       15 px taller (366×182). Saved in goloco.yml (smallText: full|phonetic), default full; GOLOCO_SMALL_TEXT=
+>       phonetic|full overrides it (shots without touching the config).
+>     - pkg/ui phonetic.go: with it on, Hangul (syllables and compatibility jamo) is drawn and measured as linear
+>       jamo (풀어쓰기): syllable = (L·21+V)·28+T from U+AC00, doubles/clusters/compound vowels as basic letters
+>       (ㄲ=ㄱㄱ, ㄳ=ㄱㅅ, ㅘ=ㅗㅏ, ㅐ=ㅏㅣ), so 24 letters. Text is stored unchanged; drawString / inset / outlined /
+>       charWidth / supports / hasFallback see the letters, so UI strings, news (FromLocoBytes) and typed names all
+>       go phonetic, and Hangul is typable in phonetic mode without Unifont. Pixels are goloco's own: small (cap
+>       rows 1–5) and medium (1–8) drawn by hand, bold = medium with upright strokes doubled, large = medium over 14
+>       rows with 3 px stems; outline/inset planes by g1extra's element() rule. ㅇ is an x-height circle (at cap
+>       height it read as 0: "1월" → "10ㅜ12"); ㅡ on the baseline (higher it reads as a hyphen).
+>     - Measured (TestTextFitsEveryLanguage, now with a ko-KR phonetic pass asserting no fallback glyph and Loco
+>       line heights): ko-KR 2 fallback overflows (full) → 0 (phonetic). The Edit Shortcut lines now step down a
+>       font when too wide (FitFont), which fixed the last one. en-GB: glyph log and every harness PNG identical except
+>       the new row in Options/Regional (log diff: only added lines in options/tab3).
+>     - LEFT: Joop to judge the letters (ㄹ/ㅓ next to digits, ㅇ, the large font has no serifs); sim labels.go
+>       stringWidth still skips runes > 255 (a Hangul town label's box measures narrow, both modes); "Small text:"
+>       untranslated; ja-JP/zh-CN text unchanged (step 2: the variant files + kana/bopomofo pixel sets).
+>     NEXT (step 2): the variant files ja-JP-kana.yml, zh-CN-pinyin.yml, zh-TW.yml + zh-TW-bopomofo.yml, zh-HK.yml +
+>     zh-HK-jyutping.yml (made ahead by an LLM, keys and format codes checked by a script), the small embedded pixel
+>     sets at Loco sizes for kana and bopomofo. See N56 below for the full design.
+>     LICENCE (checked 2026-11-30): OpenLoco's data/language/*.yml carry no licence of their own; the repo is MIT
+>     throughout (LICENSE, README §5 "OpenLoco is licensed under the MIT License"), no separate terms for
+>     translations. MIT allows modified copies, so phonetic copies derived from the packs may be committed, with
+>     OpenLoco's MIT notice kept (NOTICE already carries it; add the variant files to its "ships" sentence).
+>     Caveats: (1) the packs partly translate/carry the original game's text (Atari/Chris Sawyer), which OpenLoco's
+>     MIT can't licence — the same standing as the verbatim packs goloco already ships, so derived copies add no
+>     new exposure; (2) upstream has no zh-TW or zh-HK pack: those base files would be new translations (goloco's
+>     own, MIT), not derived copies.
 
 > PRIORITY (Joop 2026-11-15: "fix playability first, the rest can make do"). Ticks take from this order, top down:
 > 1. (step 1 done 2026-11-15: scripts/olref/econ prints a save's economy — compare OpenLoco's monthly autosaves of a
@@ -2874,3 +2900,7 @@ annotate the windows already ported, then put the real figure in docs/STATUS.md.
   upstream for 8-bit fields); TestTextFitsEveryLanguage + FitFont (bold → normal → small) for labels outgrowing their
   box: 39 → 13 flagged (all Cyrillic/Hangul in the 16 px fallback). en-GB pixel-identical (34 windows). Single-quoted
   YAML values unquoted. Before/after PNGs: TestTextFitShots (GOLOCO_TEXTFIT_SHOTS=dir).
+- 2026-11-30 (LANGUAGES (c) step 1, one agent) — the "Small text" setting (Options/Regional, goloco.yml smallText,
+  default full) and Korean as linear jamo at Loco sizes (pkg/ui phonetic.go: 24 own letters × 4 fonts, decomposed
+  by Unicode arithmetic at draw/measure time: UI, news, typed names). ko-KR phonetic: no Unifont, Loco line
+  heights, 0 overflows (full: 2); en-GB identical but the new row. Licence answer for the variant files in (c).

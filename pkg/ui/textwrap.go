@@ -41,7 +41,13 @@ func charWidth(font int, r rune) int {
 	if g := fallbackGlyph(r); g != nil {
 		return g.advance
 	}
-	if globalG1Font == nil || r < 32 || r > 255 {
+	if globalG1Font == nil {
+		return 0
+	}
+	if r > 255 && (i18n.HasOwnGlyph(r) || phoneticSmallText && isHangul(r)) { // goloco's own letters (g1extra.go), the phonetic text's (phonetic.go)
+		return globalG1Font.drawString(nil, string(r), font, 0, 0, 1, nil)
+	}
+	if r < 32 || r > 255 {
 		return 0
 	}
 	return int(globalG1Font.widths[font][r-32])

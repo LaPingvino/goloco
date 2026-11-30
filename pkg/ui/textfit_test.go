@@ -65,6 +65,12 @@ type textRun struct {
 	font, x, y, w int
 }
 
+// fitRec is a window's recorded runs and clipped captions.
+type fitRec struct {
+	runs    []textRun
+	clipped []string
+}
+
 // fitWindow is a window the harness opens, by name, in its current state.
 type fitWindow struct {
 	name string
@@ -243,11 +249,7 @@ func textFitsEveryLanguage(t *testing.T) {
 	defer i18n.Load("en-GB")
 	screen := ebiten.NewImage(800, 600)
 	langs := i18n.Available()
-	type rec struct {
-		runs    []textRun
-		clipped []string
-	}
-	en := map[string]rec{}
+	en := map[string]fitRec{}
 	if err := i18n.Load("en-GB"); err != nil {
 		t.Fatal(err)
 	}
@@ -261,7 +263,7 @@ func textFitsEveryLanguage(t *testing.T) {
 			continue
 		}
 		runs, clipped, glyphs := recordWindow(w, screen)
-		en[fw.name] = rec{runs, clipped}
+		en[fw.name] = fitRec{runs, clipped}
 		fmt.Fprintf(h, "%s\n%s\n", fw.name, strings.Join(glyphs, "\n"))
 		if len(runs) == 0 {
 			t.Errorf("%s: no text drawn", fw.name)
@@ -319,4 +321,43 @@ func textFitsEveryLanguage(t *testing.T) {
 		t.Log(s)
 	}
 	t.Logf("%d overflows in %d languages", total, len(langs)-1)
+	phoneticFits(t, screen, en)
+}
+
+// phoneticFits is the ko-KR pass with the phonetic small text on (phonetic.go,
+// LOOP.md LANGUAGES (c)): no glyph from the 16 px fallback, every run at its
+// Loco font's line height (no 18 px lines), and the runs fit as every Loco
+// font's text must.
+func phoneticFits(t *testing.T, screen *ebiten.Image, en map[string]fitRec) {
+	SetPhoneticText(true)
+	defer SetPhoneticText(false)
+	if err := i18n.Load("ko-KR"); err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, fw := range fitWindows() {
+		w := openSafe(t, fw)
+		if w == nil {
+			continue
+		}
+		runs, clipped, glyphs := recordWindow(w, screen)
+		for _, g := range glyphs {
+			var key int
+			fmt.Sscan(g, &key)
+			if key < 0 && key > -(1<<24) { // a fallback glyph's key: −rune
+				t.Errorf("ko-KR phonetic %s: fallback glyph %q", fw.name, rune(-key))
+			}
+		}
+		for _, r := range runs {
+			if h := TextLineHeight(r.str, r.font); h != g1FontHeight(r.font) {
+				t.Errorf("ko-KR phonetic %s: %q is %d px tall", fw.name, r.str, h)
+			}
+		}
+		e := en[fw.name]
+		for _, s := range fitIssues(w.Base(), runs, e.runs, clipped, e.clipped) {
+			t.Errorf("ko-KR phonetic %s: %s", fw.name, s)
+			n++
+		}
+	}
+	t.Logf("ko-KR phonetic: %d overflows", n)
 }
