@@ -79,9 +79,10 @@ func setFallbackSource(s glyphSource) {
 }
 
 // needsFallback: a rune the Loco fonts have no glyph for (convertUnicodeToLoco
-// gives "?"), above Latin-1 — the Loco code page's own range stays Loco.
+// gives "?"), above Latin-1 — the Loco code page's own range stays Loco, and
+// so do goloco's own letters (g1extra.go: Ə keeps a 10 px line).
 func needsFallback(r rune) bool {
-	return r > 0xFF && i18n.LocoChar(r) == '?'
+	return r > 0xFF && i18n.LocoChar(r) == '?' && !i18n.HasOwnGlyph(r)
 }
 
 // fallbackGlyph is r's fallback glyph, nil when r has a Loco glyph or no

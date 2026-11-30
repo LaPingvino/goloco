@@ -34,7 +34,8 @@ type g1Font struct {
 	outlines map[int]*ebiten.Image // the glyphs' textRemap1/2 pixels (outline style)
 	insets   map[int]*ebiten.Image // the glyphs' textRemap2 pixels (inset style)
 	widths   [4][224]int8
-	baseline [4]int // the first row below a capital's body ('A': yOffset + height - 1)
+	baseline [4]int               // the first row below a capital's body ('A': yOffset + height - 1)
+	extra    map[rune]*extraGlyph // goloco's own letters (g1extra.go)
 }
 
 var globalG1Font *g1Font
@@ -66,55 +67,79 @@ func InitG1Font(g1 *assets.G1File) {
 			f.baseline[fi] = int(g1.Elements[a].YOffset) + int(g1.Elements[a].Height) - 1
 		}
 	}
+	f.buildExtraGlyphs()
 	globalG1Font = f
 }
 
-// glyph returns the white-shaped glyph image for (font, chr), or nil.
-// Glyph pixels are forced to white so ColorScale tints them to any colour.
-func (f *g1Font) glyph(font, chr int) *ebiten.Image {
-	if chr < 32 || chr > 255 {
-		return nil
+// glyphRef is the glyph a rune draws with in a font: its element, its key in
+// the glyph caches and the pen's advance.
+type glyphRef struct {
+	e   *assets.G1Element
+	key int
+	adv int
+}
+
+// ref is r's glyph in a font: goloco's own letter (g1extra.go), else the Loco
+// glyph of convertUnicodeToLoco(r) (i18n.LocoChar).
+func (f *g1Font) ref(font int, r rune) glyphRef {
+	if g := f.extraFor(font, r); g != nil {
+		return glyphRef{&g.elems[font], extraKey(r, font), int(g.widths[font])}
 	}
+	chr := i18n.LocoChar(r)
 	idx := g1FontBase + font*224 + (chr - 32)
-	if img, ok := f.glyphs[idx]; ok {
+	g := glyphRef{key: idx, adv: int(f.widths[font][chr-32])}
+	if f.g1 != nil && idx < len(f.g1.Elements) { // measuring needs only the width (a test's fixed font has no g1)
+		g.e = &f.g1.Elements[idx]
+	}
+	return g
+}
+
+// glyph returns the white-shaped glyph image (textRemap0, 0x01), or nil.
+// Glyph pixels are palette-REMAP indices (the game recolours them via the
+// text palette map), so they are forced to white and tinted at draw time.
+// The 0x02/0x03 pixels exist for the inset/outline styles (OpenLoco
+// reference: TextRenderer.cpp setTextColours).
+func (f *g1Font) glyph(g glyphRef) *ebiten.Image {
+	return f.plane(g, f.glyphs, true, func(p byte) bool { return p == 0x01 })
+}
+
+// plane is the pixels of g that sel picks as a white shape, cached in cache
+// by g's key; nil when it has none (the body plane: only without any pixels).
+func (f *g1Font) plane(g glyphRef, cache map[int]*ebiten.Image, body bool, sel func(byte) bool) *ebiten.Image {
+	if img, ok := cache[g.key]; ok {
 		return img
 	}
-	// Glyph pixels are palette-REMAP indices (the game recolours them via the
-	// text palette map), so a palette lookup would leave them transparent.
-	// Treat any non-zero index as part of the glyph shape.
-	e := &f.g1.Elements[idx]
-	w, h := int(e.Width), int(e.Height)
-	if w <= 0 || h <= 0 {
-		f.glyphs[idx] = nil
+	e := g.e
+	if e == nil {
 		return nil
 	}
+	w, h := int(e.Width), int(e.Height)
 	indices := e.Data
-	if e.Flags&assets.G1FlagIsRLECompressed != 0 {
+	if e.Flags&assets.G1FlagIsRLECompressed != 0 && w > 0 && h > 0 {
 		decoded, err := assets.DecodeRLE(e.Data, w, h)
 		if err != nil {
-			f.glyphs[idx] = nil
+			cache[g.key] = nil
 			return nil
 		}
 		indices = decoded
 	}
-	if len(indices) < w*h {
-		f.glyphs[idx] = nil
+	if w <= 0 || h <= 0 || len(indices) < w*h {
+		cache[g.key] = nil
 		return nil
 	}
-	// Glyphs use three remap indices (textRemap0/1/2 = 0x01/0x02/0x03). For
-	// normal text only textRemap0 is coloured; 1 and 2 are transparent (they
-	// exist for the inset/outline text styles).
-	// OpenLoco reference: TextRenderer.cpp setTextColours.
-	white := image.NewRGBA(image.Rect(0, 0, w, h))
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
-			if indices[y*w+x] == 0x01 {
-				white.SetRGBA(x, y, color.RGBA{255, 255, 255, 255})
-			}
+	m := image.NewRGBA(image.Rect(0, 0, w, h))
+	any := false
+	for i, p := range indices[:w*h] {
+		if sel(p) {
+			m.SetRGBA(i%w, i/w, color.RGBA{255, 255, 255, 255})
+			any = true
 		}
 	}
-	img := ebiten.NewImageFromImage(white)
-	f.glyphs[idx] = img
+	var img *ebiten.Image
+	if any || body {
+		img = ebiten.NewImageFromImage(m)
+	}
+	cache[g.key] = img
 	return img
 }
 
@@ -123,7 +148,7 @@ func (f *g1Font) glyph(font, chr int) *ebiten.Image {
 // outside Latin-1 needs the TTF fallback.
 func (f *g1Font) supports(str string) bool {
 	for _, r := range str { // after convertUnicodeToLoco (i18n.LocoChar)
-		if fallbackGlyph(r) != nil {
+		if fallbackGlyph(r) != nil || f.extraFor(G1FontMediumNormal, r) != nil {
 			continue
 		}
 		if c := i18n.LocoChar(r); c < 32 || c > 255 || (c >= 123 && c <= 150) || (c == '?' && r != '?') {
@@ -148,16 +173,16 @@ func (f *g1Font) drawString(dst *ebiten.Image, str string, font, x, y int, scale
 				op.GeoM.Translate(float64(x)+float64(penX)*scale, float64(y))
 				op.ColorScale.ScaleWithColor(clr)
 				dst.DrawImage(g.body, op)
+				recordGlyph(-int(r), float64(x)+float64(penX)*scale, float64(y), clr)
 			}
 			penX += g.advance
 			continue
 		}
-		chr := i18n.LocoChar(r)
-		w := int(f.widths[font][chr-32])
+		gr := f.ref(font, r)
+		w := gr.adv
 		if dst != nil {
-			if g := f.glyph(font, chr); g != nil {
-				idx := g1FontBase + font*224 + (chr - 32)
-				e := &f.g1.Elements[idx]
+			if g := f.glyph(gr); g != nil {
+				e, idx := gr.e, gr.key
 				op := &ebiten.DrawImageOptions{}
 				op.GeoM.Scale(scale, scale)
 				op.GeoM.Translate(
@@ -165,11 +190,34 @@ func (f *g1Font) drawString(dst *ebiten.Image, str string, font, x, y int, scale
 					float64(y)+float64(int(e.YOffset)+dy)*scale)
 				op.ColorScale.ScaleWithColor(clr)
 				dst.DrawImage(g, op)
+				recordGlyph(idx, float64(x)+(float64(penX)+float64(e.XOffset))*scale, float64(y)+float64(int(e.YOffset)+dy)*scale, clr)
 			}
 		}
 		penX += w
 	}
+	if dst != nil {
+		recordRun(str, font, x, y, int(float64(penX)*scale))
+	}
 	return int(float64(penX) * scale)
+}
+
+// The text recorder (tests): every run of text and every glyph the G1 font
+// draws, to check layouts in every language (textfit_test.go). Nil in play.
+var (
+	textRunHook   func(str string, font, x, y, w int)
+	textGlyphHook func(key int, x, y float64, clr color.Color)
+)
+
+func recordRun(str string, font, x, y, w int) {
+	if textRunHook != nil {
+		textRunHook(str, font, x, y, w)
+	}
+}
+
+func recordGlyph(key int, x, y float64, clr color.Color) {
+	if textGlyphHook != nil {
+		textGlyphHook(key, x, y, clr)
+	}
 }
 
 // tallShift is how far a line's Loco glyphs move down when it holds fallback
@@ -195,87 +243,17 @@ func g1FontHeight(font int) int {
 
 // outline returns the glyph's textRemap1/2 pixels (0x02, 0x03) as a white
 // shape: TextRenderer's outline style colours them (setTextColours pal2/pal3).
-func (f *g1Font) outline(font, chr int) *ebiten.Image {
-	if chr < 32 || chr > 255 {
-		return nil
-	}
-	idx := g1FontBase + font*224 + (chr - 32)
-	if img, ok := f.outlines[idx]; ok {
-		return img
-	}
-	e := &f.g1.Elements[idx]
-	w, h := int(e.Width), int(e.Height)
-	indices := e.Data
-	if e.Flags&assets.G1FlagIsRLECompressed != 0 {
-		decoded, err := assets.DecodeRLE(e.Data, w, h)
-		if err != nil {
-			f.outlines[idx] = nil
-			return nil
-		}
-		indices = decoded
-	}
-	if w <= 0 || h <= 0 || len(indices) < w*h {
-		f.outlines[idx] = nil
-		return nil
-	}
-	m := image.NewRGBA(image.Rect(0, 0, w, h))
-	any := false
-	for i, p := range indices[:w*h] {
-		if p == 0x02 || p == 0x03 {
-			m.SetRGBA(i%w, i/w, color.RGBA{255, 255, 255, 255})
-			any = true
-		}
-	}
-	var img *ebiten.Image
-	if any {
-		img = ebiten.NewImageFromImage(m)
-	}
-	f.outlines[idx] = img
-	return img
+func (f *g1Font) outline(g glyphRef) *ebiten.Image {
+	return f.plane(g, f.outlines, false, func(p byte) bool { return p == 0x02 || p == 0x03 })
 }
 
 // insetPlane returns the glyph's textRemap2 pixels (0x03) as a white shape:
 // the inset text style colours them and leaves textRemap1 transparent.
-func (f *g1Font) insetPlane(font, chr int) *ebiten.Image {
-	if chr < 32 || chr > 255 {
-		return nil
-	}
-	idx := g1FontBase + font*224 + (chr - 32)
-	if img, ok := f.insets[idx]; ok {
-		return img
-	}
+func (f *g1Font) insetPlane(g glyphRef) *ebiten.Image {
 	if f.insets == nil {
 		f.insets = map[int]*ebiten.Image{}
 	}
-	e := &f.g1.Elements[idx]
-	w, h := int(e.Width), int(e.Height)
-	indices := e.Data
-	if e.Flags&assets.G1FlagIsRLECompressed != 0 {
-		decoded, err := assets.DecodeRLE(e.Data, w, h)
-		if err != nil {
-			f.insets[idx] = nil
-			return nil
-		}
-		indices = decoded
-	}
-	if w <= 0 || h <= 0 || len(indices) < w*h {
-		f.insets[idx] = nil
-		return nil
-	}
-	m := image.NewRGBA(image.Rect(0, 0, w, h))
-	any := false
-	for i, p := range indices[:w*h] {
-		if p == 0x03 {
-			m.SetRGBA(i%w, i/w, color.RGBA{255, 255, 255, 255})
-			any = true
-		}
-	}
-	var img *ebiten.Image
-	if any {
-		img = ebiten.NewImageFromImage(m)
-	}
-	f.insets[idx] = img
-	return img
+	return f.plane(g, f.insets, false, func(p byte) bool { return p == 0x03 })
 }
 
 // DrawTextInset draws str in medium bold with the inset text style of a
@@ -283,27 +261,32 @@ func (f *g1Font) insetPlane(font, chr int) *ebiten.Image {
 // setTextColour: textRemap0 the colour's shade 4, textRemap1 transparent,
 // textRemap2 its shade 6). cmap is the colour's palette map. Returns the width.
 func DrawTextInset(screen *ebiten.Image, str string, x, y int, cmap []uint8) int {
+	return DrawTextInsetFont(screen, str, G1FontMediumBold, x, y, cmap)
+}
+
+// DrawTextInsetFont is DrawTextInset in a G1 font.
+func DrawTextInsetFont(screen *ebiten.Image, str string, font, x, y int, cmap []uint8) int {
 	f := globalG1Font
 	if f == nil || cmap == nil {
 		return 0
 	}
 	pal := f.g1.GetPalette()
-	font, penX := G1FontMediumBold, 0
+	penX := 0
 	dy := f.tallShift(str, font)
 	y = mapTextY(y, str)
 	for _, r := range str {
 		if g := fallbackGlyph(r); g != nil {
 			drawPlanes(screen, x+penX, y, g.inset, pal[gfx8.Shade(cmap, 6)], g.body, pal[gfx8.Shade(cmap, 4)])
+			recordGlyph(-int(r), float64(x+penX), float64(y), pal[gfx8.Shade(cmap, 4)])
 			penX += g.advance
 			continue
 		}
-		chr := i18n.LocoChar(r)
-		idx := g1FontBase + font*224 + (chr - 32)
-		e := &f.g1.Elements[idx]
+		gr := f.ref(font, r)
+		e, idx := gr.e, gr.key
 		for _, plane := range [2]struct {
 			img *ebiten.Image
 			c   color.Color
-		}{{f.insetPlane(font, chr), pal[gfx8.Shade(cmap, 6)]}, {f.glyph(font, chr), pal[gfx8.Shade(cmap, 4)]}} {
+		}{{f.insetPlane(gr), pal[gfx8.Shade(cmap, 6)]}, {f.glyph(gr), pal[gfx8.Shade(cmap, 4)]}} {
 			if plane.img == nil {
 				continue
 			}
@@ -311,9 +294,11 @@ func DrawTextInset(screen *ebiten.Image, str string, x, y int, cmap []uint8) int
 			op.GeoM.Translate(float64(x+penX+int(e.XOffset)), float64(y+int(e.YOffset)+dy))
 			op.ColorScale.ScaleWithColor(plane.c)
 			screen.DrawImage(plane.img, op)
+			recordGlyph(idx, float64(x+penX+int(e.XOffset)), float64(y+int(e.YOffset)+dy), plane.c)
 		}
-		penX += int(f.widths[font][chr-32])
+		penX += gr.adv
 	}
+	recordRun(str, font, x, y, penX)
 	return penX
 }
 
@@ -336,16 +321,16 @@ func DrawTextOutlinedFont(screen *ebiten.Image, str string, font, x, y int, clr,
 	for _, r := range str {
 		if g := fallbackGlyph(r); g != nil {
 			drawPlanes(screen, x+penX, y, g.outline, outlineClr, g.body, clr)
+			recordGlyph(-int(r), float64(x+penX), float64(y), clr)
 			penX += g.advance
 			continue
 		}
-		chr := i18n.LocoChar(r)
-		idx := g1FontBase + font*224 + (chr - 32)
-		e := &f.g1.Elements[idx]
+		gr := f.ref(font, r)
+		e, idx := gr.e, gr.key
 		for _, plane := range [2]struct {
 			img *ebiten.Image
 			c   color.Color
-		}{{f.outline(font, chr), outlineClr}, {f.glyph(font, chr), clr}} {
+		}{{f.outline(gr), outlineClr}, {f.glyph(gr), clr}} {
 			if plane.img == nil {
 				continue
 			}
@@ -353,9 +338,11 @@ func DrawTextOutlinedFont(screen *ebiten.Image, str string, font, x, y int, clr,
 			op.GeoM.Translate(float64(x+penX+int(e.XOffset)), float64(y+int(e.YOffset)+dy))
 			op.ColorScale.ScaleWithColor(plane.c)
 			screen.DrawImage(plane.img, op)
+			recordGlyph(idx, float64(x+penX+int(e.XOffset)), float64(y+int(e.YOffset)+dy), plane.c)
 		}
-		penX += int(f.widths[font][chr-32])
+		penX += gr.adv
 	}
+	recordRun(str, font, x, y, penX)
 	return penX
 }
 

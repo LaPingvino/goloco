@@ -65,7 +65,8 @@ func (s *InputSession) Type(r rune) {
 // outside the Loco code page as "?" (convertUnicodeToLoco); goloco keeps one
 // the fallback font draws, so names can be typed in Japanese, Russian …
 // (saved as "?" in the 8-bit tables, the text itself in goloco's own chunk).
-func typableWide(r rune) bool { return fallbackGlyph(r) != nil }
+// goloco's own letters (g1extra.go: ə, ş …) are typed as themselves too.
+func typableWide(r rune) bool { return fallbackGlyph(r) != nil || i18n.HasOwnGlyph(r) }
 
 // Key is handleInput for an editing key.
 func (s *InputSession) Key(k int) {

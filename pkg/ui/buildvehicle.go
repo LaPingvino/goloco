@@ -402,7 +402,8 @@ func (w *BuildVehicleWindow) Draw(screen *ebiten.Image) {
 	if w.TargetName != "" {
 		msg = FillArgs(i18n.Label(i18n.SelectVehicleToAddToStringId), w.TargetName)
 	}
-	DrawTextBold(screen, ClipString(msg, G1FontMediumBold, w.W-186), w.X+2, w.Y+w.H-13, black)
+	mf := FitFont(msg, G1FontMediumBold, w.W-186) // a smaller font before "..." (textfit.go)
+	DrawTextFont(screen, ClipString(msg, mf, w.W-186), mf, w.X+2, FitY(w.Y+w.H-13, G1FontMediumBold, mf), black)
 	w.drawPreviewName(screen, lw[bvPreview], win2)
 	// draw: the hovered vehicle's buffer_1250, wrapped to 180 at
 	// (selection.right + 2, preview.bottom + 2).

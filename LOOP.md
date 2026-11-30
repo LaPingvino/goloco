@@ -46,13 +46,23 @@ verify it, commit, update this file (queue + one tick-log line), stop. Don't sta
 ## Queue (top = next)
 
 > LANGUAGES (Joop 2026-11-30, after trying them: "a great start!"):
-> (a) Azerbaijani (az-AZ): the schwa-like letter ə/Ə doesn't fit, so the sprite fonts lack the glyph. Add ə/Ə to the
->     fonts (drawn like OpenLoco's own extra letters, or mapped as upstream does) and check every language's letters
->     against the font tables.
-> (b) Other languages outgrow some boxes: list the windows where a translation overflows (a test that renders each
->     window in every language and flags text wider than its widget), then widen or wrap as upstream would.
->     Joop: "smaller versions of the characters could work": for a label that overflows, first try the game's
->     smaller font (OpenLoco's small/tiny sprite fonts) or a condensed set of glyphs, before widening the window.
+> (a) DONE 2026-11-30: goloco's own letters (pkg/ui g1extra.go), composed at load from the game's glyphs in all four
+>     fonts (marks cut from é å i ç, own caron/breve/hook; capitals squashed as the fonts' É, small font moved down; ə =
+>     the e turned, Ə stretched to cap height; outline planes by the rule the fonts follow, TestExtraGlyphOutlineRule):
+>     ə Ə ı İ ğ Ğ ş Ş ý Ý č Č ď Ď ě Ě ň Ň ř Ř š Š ť Ť ů Ů ž Ž ľ Ľ ĺ Ĺ ŕ Ŕ – „. Every Latin letter of every pack now has a
+>     glyph. Still via the Unifont fallback (as designed): Cyrillic, Hangul, CJK, kana, and ja-JP's … ー, ko-KR's →,
+>     tr-TR's ₺. lococonv_gen.go regenerated (tools/gen-lococonv: upstream's new ə → e). LEFT: sim labels.go/towngen.go
+>     stringWidth skip runes > 255 (a renamed town with ş measures narrow); typed ý/Ý (≤ U+00FF) still saves as Loco 253.
+>     Joop to judge the look: Ə, the squashed Ř/Ğ in medium bold, ů's ring.
+> (b) DONE 2026-11-30: TestTextFitsEveryLanguage (pkg/ui textfit_test.go: 34 windows/tabs × 19 languages, the G1
+>     font's runs recorded; past the window / overlapping a run en-GB doesn't / clipped where en-GB isn't) and
+>     textfit.go: a label that doesn't fit its box steps down bold → normal → small on its baseline (FitFont) —
+>     Options labels/checkboxes/values/Jukebox button, table headers (town/station/industry/vehicle/company lists),
+>     captions, Build Vehicle's message, vehicle list filters. en-GB never shrinks (asserted) and draws pixel-identical
+>     (glyph log and PNGs of all 34 windows compared). Also fixed: single-quoted YAML values (pl-PL, sv-SE, nl-NL) kept
+>     their quotes and {COLOUR …}. LEFT: fallback-script text (ru-RU, ko-KR: 13 overflows the test logs) can't step down
+>     in the Loco fonts — with (c); windows the harness can't open (vehicle, map, construction, news, scenario select)
+>     are unchecked; no window was widened.
 > (c) N56 option 2, NOT BUILT yet (Joop asked 2026-11-30 where its setting is): the phonetic small text — the setting
 >     "Small text: full characters (larger UI) / phonetic", the variant files ja-JP-kana.yml, zh-CN-pinyin.yml,
 >     zh-TW.yml + zh-TW-bopomofo.yml, zh-HK.yml + zh-HK-jyutping.yml (made ahead by an LLM, keys and format codes
@@ -2859,3 +2869,8 @@ annotate the windows already ported, then put the real figure in docs/STATUS.md.
   the first on a tie (messages.go evictShared). TestMessageEvictionRule, TestMessageEvictionInSync (two peers with
   different news shown stay on one hash 400 ticks past the limit; upstream's rule parts them at tick 98).
   Next before (c): (3)/(4) as listed.
+- 2026-11-30 (LANGUAGES (a)+(b), one agent) — own glyphs for the 32 Latin letters + – „ the packs lacked (g1extra.go,
+  built from g1.DAT at load; i18n.HasOwnGlyph keeps them as themselves in memory, IsWide/StripWide strip them as
+  upstream for 8-bit fields); TestTextFitsEveryLanguage + FitFont (bold → normal → small) for labels outgrowing their
+  box: 39 → 13 flagged (all Cyrillic/Hangul in the 16 px fallback). en-GB pixel-identical (34 windows). Single-quoted
+  YAML values unquoted. Before/after PNGs: TestTextFitShots (GOLOCO_TEXTFIT_SHOTS=dir).

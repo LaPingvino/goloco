@@ -257,11 +257,16 @@ func splitKV(s string) (key, val string, ok bool) {
 }
 
 // unquote strips one layer of surrounding double quotes (the packs use no
-// backslash escapes) and trims trailing whitespace from bare values.
+// backslash escapes) or single quotes (YAML's: ” inside is one quote — pl-PL,
+// sv-SE and nl-NL quote so; read bare, their text kept the quotes and its
+// leading {COLOUR …} code), and trims trailing whitespace from bare values.
 func unquote(v string) string {
 	v = strings.TrimRight(v, " \t")
 	if len(v) >= 2 && v[0] == '"' && v[len(v)-1] == '"' {
 		return v[1 : len(v)-1]
+	}
+	if len(v) >= 2 && v[0] == '\'' && v[len(v)-1] == '\'' {
+		return strings.ReplaceAll(v[1:len(v)-1], "''", "'")
 	}
 	return v
 }

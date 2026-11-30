@@ -14,8 +14,19 @@ import "unicode/utf8"
 const LocoWide = 2
 
 // IsWide is a rune the Loco code page has no glyph for: above Latin-1 and
-// converted to '?'.
-func IsWide(r rune) bool { return r > 0xFF && LocoChar(r) == '?' }
+// converted to '?', or a letter goloco draws itself (HasOwnGlyph: ə, ş …,
+// which convertUnicodeToLoco strips to e, s …) — kept as itself in memory.
+func IsWide(r rune) bool { return r > 0xFF && (LocoChar(r) == '?' || ownGlyphs[r]) }
+
+// ownGlyphs are the letters goloco's fonts draw though Locomotion's lack them
+// (pkg/ui g1extra.go composes them; LOOP.md LANGUAGES (a)).
+var ownGlyphs = map[rune]bool{}
+
+// RegisterOwnGlyph marks r as drawn by goloco's own glyph (pkg/ui's init).
+func RegisterOwnGlyph(r rune) { ownGlyphs[r] = true }
+
+// HasOwnGlyph: r is one of goloco's own letters.
+func HasOwnGlyph(r rune) bool { return ownGlyphs[r] }
 
 // AppendLoco appends r converted for a Loco byte string: its Loco code, or
 // LocoWide + UTF-8 for a wide rune.
@@ -62,15 +73,15 @@ func DecodeWide(b string, i int) (r rune, n int, ok bool) {
 }
 
 // StripWide is a Loco byte string as an 8-bit field holds it: each wide
-// sequence "?" (convertUnicodeToLoco's replacement_character); a cut one
-// dropped.
+// sequence as convertUnicodeToLoco makes it ("?", replacement_character, or
+// an own letter stripped of its accent: ş → s); a cut one dropped.
 func StripWide(b []byte) []byte {
 	out := make([]byte, 0, len(b))
 	for i := 0; i < len(b); {
 		if b[i] == LocoWide {
-			_, n, ok := DecodeWide(string(b), i)
+			r, n, ok := DecodeWide(string(b), i)
 			if ok {
-				out = append(out, '?')
+				out = append(out, byte(LocoChar(r)))
 			}
 			i += n
 			continue

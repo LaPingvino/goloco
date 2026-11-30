@@ -168,8 +168,8 @@ func addVehicleListFilters(w *TownListWindow, tab int, vehicles *[]VehicleRow, a
 		arrow := string(rune(170))
 		aw, _ := MeasureTextBold(arrow)
 		label := vlFilterMode(mode)
-		DrawTextBold(screen, label, w.X+vlFilterBox[0]+1, w.Y+vlFilterBox[1]+1, win2) // wcolour2_stringid
-		bx := vlFilterBox[0] + vlFilterBox[2] - 1 - 10                                // the button: right − 10 … right − 1, its text at (10 − 1) / 2 (Label: centred)
+		bx := vlFilterBox[0] + vlFilterBox[2] - 1 - 10                                                        // the button: right − 10 … right − 1, its text at (10 − 1) / 2 (Label: centred)
+		DrawTextBoldFit(screen, label, w.X+vlFilterBox[0]+1, w.Y+vlFilterBox[1]+1, bx-vlFilterBox[0]-2, win2) // wcolour2_stringid
 		DrawTextBold(screen, arrow, w.X+bx+(10-1)/2-aw/2, w.Y+vlFilterBox[1]+1, black)
 		bx = vlCargoBox[0] + vlCargoBox[2] - 1 - 10
 		if mode == 0 { // disabled (prepareDraw): no text, the button's arrow in colour.inset()
@@ -181,7 +181,7 @@ func addVehicleListFilters(w *TownListWindow, tab int, vehicles *[]VehicleRow, a
 		if cargo >= 0 {
 			x += 10 // carrying_cargoid_sprite's {MOVE_X 10}
 		}
-		DrawTextBold(screen, t, x, w.Y+vlCargoBox[1]+1, win2)
+		DrawTextBoldFit(screen, t, x, w.Y+vlCargoBox[1]+1, w.X+bx-x-1, win2)
 		DrawTextBold(screen, arrow, w.X+bx+(10-1)/2-aw/2, w.Y+vlCargoBox[1]+1, black)
 	}
 	w.ExtraClick = func(px, py int) bool {

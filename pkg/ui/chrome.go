@@ -99,10 +99,11 @@ func DrawWindowCaptionColour(screen *ebiten.Image, x, y, w int, text string, col
 		return
 	}
 	width := w - 4 - 14
-	text = ClipString(text, G1FontMediumBold, width-8)
-	sw, _ := MeasureTextBold(text)
+	f := FitFont(text, G1FontMediumBold, width-8) // a smaller font before "..." (textfit.go)
+	text = ClipString(text, f, width-8)
+	sw := MeasureTextFont(text, f)
 	px := x + 2 + width/2 - (sw-1)/2
-	DrawTextOutlined(screen, text, px, y+1, pal[gfx8.Shade(wm, 9)], pal[paletteBlack0])
+	DrawTextOutlinedFont(screen, text, f, px, FitY(y+1, G1FontMediumBold, f), pal[gfx8.Shade(wm, 9)], pal[paletteBlack0])
 }
 
 // DrawWindowCaptionColourText is Caption::drawSimple with Style::colourText:
@@ -113,10 +114,11 @@ func DrawWindowCaptionColourText(screen *ebiten.Image, x, y, w int, text string,
 		return
 	}
 	width := w - 4 - 14
-	text = ClipString(text, G1FontMediumBold, width-8)
-	sw, _ := MeasureTextBold(text)
+	f := FitFont(text, G1FontMediumBold, width-8) // a smaller font before "..." (textfit.go)
+	text = ClipString(text, f, width-8)
+	sw := MeasureTextFont(text, f)
 	body, outline := WindowColour1Text(int(colour))
-	DrawTextOutlined(screen, text, x+2+width/2-(sw-1)/2, y+1, body, outline)
+	DrawTextOutlinedFont(screen, text, f, x+2+width/2-(sw-1)/2, FitY(y+1, G1FontMediumBold, f), body, outline)
 }
 
 // DrawWindowCaptionStation is Caption::drawSimple with Style::blackText (the
@@ -165,6 +167,18 @@ func translucentInset(colour uint8) gfx8.InsetColour {
 // unchanged; else the longest prefix that, with "..." appended, is narrower
 // than width ("" when none is).
 func ClipString(text string, font, width int) string {
+	out := clipString(text, font, width)
+	if clipHook != nil {
+		clipHook(text, out)
+	}
+	return out
+}
+
+// clipHook, when set (tests), sees every ClipString: the text and what was
+// drawn of it.
+var clipHook func(text, out string)
+
+func clipString(text string, font, width int) string {
 	if width < 6 {
 		return ""
 	}

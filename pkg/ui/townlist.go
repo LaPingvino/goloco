@@ -491,7 +491,7 @@ func (w *TownListWindow) Draw(screen *ebiten.Image) {
 		if w.Sort != nil && i == w.SortMode {
 			label += " " + string(rune(170)) // LocoChar ▼
 		}
-		DrawTextBold(screen, label, w.X+c.HeaderX, w.Y+43, black)
+		DrawTextBoldFit(screen, label, w.X+c.HeaderX, w.Y+43, min(c.HeaderW-2, w.W-4-c.HeaderX), black)
 	}
 	ct := w.content
 	status := clip(w.X, w.Y, w.X+w.W-ResizeHandleSize, w.Y+w.H)

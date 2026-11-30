@@ -808,7 +808,7 @@ func (w *OptionsWindow) Draw(screen *ebiten.Image) {
 			if w.Controls[i] {
 				DrawTextBold(screen, string(rune(0xAC)), w.X+10, w.Y+y, text)
 			}
-			DrawTextBold(screen, l, w.X+10+10+4, w.Y+y, text)
+			DrawTextBoldFit(screen, l, w.X+10+10+4, w.Y+y, w.W-10-10-4-4, text)
 		}
 		// Label::draw centred: x + (w - 1) / 2, y + max(0, (12 - 10) / 2 - 1).
 		label := i18n.Label(i18n.CustomiseKeys)
@@ -830,16 +830,16 @@ func (w *OptionsWindow) Draw(screen *ebiten.Image) {
 		}{{64, i18n.Label(i18n.OptionCheatMenuEnable)}, {79, i18n.Label(i18n.DisableAICompanies)}, {94, i18n.Label(i18n.DisableTownExpansion)},
 			{130, i18n.Label(i18n.DisableVehicleBreakdowns)}, {145, i18n.Label(i18n.DisableVehicleLoadingPenalty)},
 			{160, i18n.Label(i18n.DisableStationSizeLimitLabel)}, {175, i18n.Label(i18n.TrainsReverseAtSignals)}} {
-			DrawTextBold(screen, c.label, w.X+10+10+4, w.Y+c.y, text)
+			DrawTextBoldFit(screen, c.label, w.X+10+10+4, w.Y+c.y, w.W-10-10-4-4, text)
 		}
 		for i, y := range []int{64, 79, 94, 130, 145, 160, 175} {
 			if w.MiscChecks[i] {
 				DrawTextBold(screen, string(rune(0xAC)), w.X+10, w.Y+y, text)
 			}
 		}
-		DrawTextBold(screen, i18n.Label(i18n.AutosaveFrequency), w.X+10, w.Y+211, text)
-		DrawTextBold(screen, i18n.Label(i18n.AutosaveAmount), w.X+10, w.Y+226, text)
-		DrawTextBold(screen, autosaveFrequencyText(w.AutosaveFrequency), w.X+250+1, w.Y+211+1, black) // drawDropdownContent
+		DrawTextBoldFit(screen, i18n.Label(i18n.AutosaveFrequency), w.X+10, w.Y+211, 250-10-4, text)
+		DrawTextBoldFit(screen, i18n.Label(i18n.AutosaveAmount), w.X+10, w.Y+226, 250-10-4, text)
+		DrawTextBoldFit(screen, autosaveFrequencyText(w.AutosaveFrequency), w.X+250+1, w.Y+211+1, 156-12-2, black) // drawDropdownContent
 		DrawTextBold(screen, strconv.Itoa(w.AutosaveAmount), w.X+250+1, w.Y+226+1, black)
 		arrow := string(rune(170))
 		aw, _ := MeasureTextBold(arrow)
@@ -860,8 +860,8 @@ func (w *OptionsWindow) Draw(screen *ebiten.Image) {
 				inset(arrow, w.X+250+156-12+(11-1)/2-aw/2, w.Y+y+1)
 				continue
 			}
-			DrawTextBold(screen, labels[i], w.X+10, w.Y+y, text)
-			DrawTextBold(screen, values[i], w.X+250+1, w.Y+y+1, black)
+			DrawTextBoldFit(screen, labels[i], w.X+10, w.Y+y, 250-10-4, text)
+			DrawTextBoldFit(screen, values[i], w.X+250+1, w.Y+y+1, 156-12-2, black)
 			if i == 0 || i >= 3 {
 				DrawTextBold(screen, arrow, w.X+250+156-12+(11-1)/2-aw/2, w.Y+y+1, black)
 				continue
@@ -884,8 +884,8 @@ func (w *OptionsWindow) Draw(screen *ebiten.Image) {
 			label, value string
 		}{{63, 63, i18n.Label(i18n.VehiclesMinScale), optScales()[w.VehiclesMinScale]}, {79, 79, i18n.Label(i18n.StationNamesMinScale), optScales()[w.StationNamesMinScale]},
 			{95, 95, i18n.Label(i18n.ConstructionMarker), optMarkers()[w.ConstructionMarker]}, {195, 194, "Window frame style:", optFrameStyles[FrameStyle]}} {
-			DrawTextBold(screen, r.label, w.X+10, w.Y+r.ly, text)
-			DrawTextBold(screen, r.value, w.X+235+1, w.Y+r.y+1, black)
+			DrawTextBoldFit(screen, r.label, w.X+10, w.Y+r.ly, 235-10-4, text)
+			DrawTextBoldFit(screen, r.value, w.X+235+1, w.Y+r.y+1, 154-12-2, black)
 			DrawTextBold(screen, arrow, w.X+235+154-12+(11-1)/2-aw/2, w.Y+r.y+1, black)
 		}
 		tick := string(rune(0xAC))
@@ -898,7 +898,7 @@ func (w *OptionsWindow) Draw(screen *ebiten.Image) {
 			if c.on {
 				DrawTextBold(screen, tick, w.X+10, w.Y+c.y, text)
 			}
-			DrawTextBold(screen, c.label, w.X+10+10+4, w.Y+c.y, text)
+			DrawTextBoldFit(screen, c.label, w.X+10+10+4, w.Y+c.y, w.W-10-10-4-4, text)
 		}
 		return
 	}
@@ -912,7 +912,7 @@ func (w *OptionsWindow) Draw(screen *ebiten.Image) {
 			label string
 		}{{64, i18n.Label(i18n.UsePreferredCompanyFace)}, {97, i18n.Label(i18n.UsePreferredOwnerName)},
 			{149, i18n.Label(i18n.UsePreferredCompanyName)}} {
-			DrawTextBold(screen, c.label, w.X+10+10+4, w.Y+c.y, text)
+			DrawTextBoldFit(screen, c.label, w.X+10+10+4, w.Y+c.y, w.W-10-10-4-4, text)
 		}
 		cw, _ := MeasureTextBold(i18n.Label(i18n.Change))
 		for _, y := range []int{79, 112, 164} {
@@ -936,13 +936,13 @@ func (w *OptionsWindow) Draw(screen *ebiten.Image) {
 		}{{63, i18n.Label(i18n.OptionsScreenMode), optScreenModes()[w.ScreenMode], false}, {79, i18n.Label(i18n.DisplayResolution), resolutionText(w.Resolution), w.ScreenMode != 1},
 			{95, i18n.Label(i18n.WindowScaleFactor), fmt.Sprintf("%.2f", w.scale()), false}, {111, "Frame rate limit:", optFrameLimits[w.FrameLimit], false}}
 		for _, r := range rows {
-			DrawTextBold(screen, r.label, w.X+10, w.Y+r.y, text)
+			DrawTextBoldFit(screen, r.label, w.X+10, w.Y+r.y, 235-10-4, text)
 			if r.disabled {
 				inset(r.value, w.X+235+1, w.Y+r.y+1)
 				inset(arrow, w.X+235+154-12+(11-1)/2-aw/2, w.Y+r.y+1)
 				continue
 			}
-			DrawTextBold(screen, r.value, w.X+235+1, w.Y+r.y+1, black)
+			DrawTextBoldFit(screen, r.value, w.X+235+1, w.Y+r.y+1, 154-12-2, black)
 			if r.y != 95 {
 				DrawTextBold(screen, arrow, w.X+235+154-12+(11-1)/2-aw/2, w.Y+r.y+1, black)
 			}
@@ -963,7 +963,7 @@ func (w *OptionsWindow) Draw(screen *ebiten.Image) {
 		if w.ShowFPS { // activatedWidgets: the checkbox's tick
 			DrawTextBold(screen, string(rune(0xAC)), w.X+10, w.Y+127, text)
 		}
-		DrawTextBold(screen, i18n.Label(i18n.OptionShowFpsCounter), w.X+10+10+4, w.Y+127, text)
+		DrawTextBoldFit(screen, i18n.Label(i18n.OptionShowFpsCounter), w.X+10+10+4, w.Y+127, w.W-10-10-4-4, text)
 		return
 	}
 	if w.Tab == OptTabRegional {
@@ -985,7 +985,7 @@ func (w *OptionsWindow) Draw(screen *ebiten.Image) {
 		arrow := string(rune(170)) // LocoChar::down, StringIds::dropdown "{COLOUR BLACK}▼"
 		aw, _ := MeasureTextBold(arrow)
 		for i, r := range optRegionalRows {
-			DrawTextBold(screen, i18n.Label(r.label), w.X+10, w.Y+r.y, text) // Label, left, {COLOUR WINDOW_2}
+			DrawTextBoldFit(screen, i18n.Label(r.label), w.X+10, w.Y+r.y, 183-10-4, text) // Label, left, {COLOUR WINDOW_2}
 			v := values[i]
 			for len(v) > 0 {
 				if tw, _ := MeasureTextBold(v); tw <= 173-2 {
@@ -1006,7 +1006,7 @@ func (w *OptionsWindow) Draw(screen *ebiten.Image) {
 			if w.PreferredCurrency[i] { // activatedWidgets: the checkbox's tick
 				DrawTextBold(screen, string(rune(0xAC)), w.X+10, w.Y+y, text)
 			}
-			DrawTextBold(screen, l, w.X+10+10+4, w.Y+y, text)
+			DrawTextBoldFit(screen, l, w.X+10+10+4, w.Y+y, w.W-10-10-4-4, text)
 		}
 		return
 	}
@@ -1030,14 +1030,16 @@ func (w *OptionsWindow) Draw(screen *ebiten.Image) {
 		if c.on {
 			DrawTextBold(screen, string(rune(0xAC)), w.X+c.r[0], w.Y+c.r[1], text)
 		}
-		DrawTextBold(screen, i18n.Label(c.label), w.X+c.r[0]+10+4, w.Y+c.r[1], text)
+		DrawTextBoldFit(screen, i18n.Label(c.label), w.X+c.r[0]+10+4, w.Y+c.r[1], w.W-c.r[0]-10-4-4, text)
 	}
 	jl := i18n.Label(i18n.OptionsOpenJukebox) // Button, centred; disabled without game music
-	jw, _ := MeasureTextBold(jl)
+	jf := FitFont(jl, G1FontMediumBold, optOpenJukebox[2]-4)
+	jw := MeasureTextFont(jl, jf)
+	jy := FitY(w.Y+optOpenJukebox[1], G1FontMediumBold, jf)
 	if jx := w.X + optOpenJukebox[0] + (optOpenJukebox[2]-1)/2 - jw/2; w.GameMusic {
-		DrawTextBold(screen, jl, jx, w.Y+optOpenJukebox[1], text)
+		DrawTextFont(screen, jl, jf, jx, jy, text)
 	} else {
-		inset(jl, jx, w.Y+optOpenJukebox[1])
+		DrawTextInsetFont(screen, jl, jf, jx, jy, sec)
 	}
 	labels := [6]string{i18n.Label(i18n.MasterVolume), i18n.Label(i18n.MusicChannelVolume), i18n.Label(i18n.EffectsVolume), i18n.Label(i18n.VehiclesVolume), i18n.Label(i18n.UiVolume), i18n.Label(i18n.AmbientVolume)}
 	for i, l := range labels {

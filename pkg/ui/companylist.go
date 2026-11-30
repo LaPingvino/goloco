@@ -294,7 +294,7 @@ func (w *CompanyListWindow) Draw(screen *ebiten.Image) {
 			continue
 		}
 		hc := screen.SubImage(image.Rect(w.X+l, w.Y+43, w.X+r, w.Y+43+12)).(*ebiten.Image) // Label: clipped to width − 2
-		drawFormattedEx(hc, w.X+l+1, w.Y+43, i18n.Str(label), win2, black, red)
+		drawFormattedFit(hc, w.X+l+1, w.Y+43, r-l-2, i18n.Str(label), win2, black, red)
 	}
 	clip := screen.SubImage(image.Rect(w.X+cx, w.Y+cy, w.X+cx+cw, w.Y+cy+ch)).(*ebiten.Image)
 	ox, oy := w.X+cx, w.Y+cy

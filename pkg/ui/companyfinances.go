@@ -576,6 +576,18 @@ func stripCodes(s string) string {
 // x + n), {NEWLINE} (the next line, 10 below) and {SPRITE n} (g1 image n
 // inline, the pen past its width). It returns the y after the last line.
 func drawFormattedEx(screen *ebiten.Image, x, y int, s string, win2, black, red color.Color) int {
+	return drawFormattedExFont(screen, G1FontMediumBold, x, y, s, win2, black, red)
+}
+
+// drawFormattedFit is drawFormattedEx for one line within width px: in a
+// smaller font where the bold one is too wide (textfit.go).
+func drawFormattedFit(screen *ebiten.Image, x, y, width int, s string, win2, black, red color.Color) int {
+	f := FitFont(stripCodes(s), G1FontMediumBold, width)
+	return drawFormattedExFont(screen, f, x, FitY(y, G1FontMediumBold, f), s, win2, black, red)
+}
+
+// drawFormattedExFont is drawFormattedEx in a G1 font.
+func drawFormattedExFont(screen *ebiten.Image, font, x, y int, s string, win2, black, red color.Color) int {
 	cx, col, y0 := x, win2, y
 	for len(s) > 0 {
 		if s[0] == '{' {
@@ -620,9 +632,13 @@ func drawFormattedEx(screen *ebiten.Image, x, y int, s string, win2, black, red 
 			next = len(s)
 		}
 		part := s[:next]
-		DrawTextBold(screen, part, cx, y, col)
-		pw, _ := MeasureTextBold(part)
-		cx += pw
+		if font == G1FontMediumBold {
+			DrawTextBold(screen, part, cx, y, col)
+			pw, _ := MeasureTextBold(part)
+			cx += pw
+		} else {
+			cx += DrawTextFont(screen, part, font, cx, y, col)
+		}
 		s = s[next:]
 	}
 	return y
