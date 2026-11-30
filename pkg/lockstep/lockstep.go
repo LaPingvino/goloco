@@ -177,6 +177,7 @@ func (p *Peer) load(save []byte) error {
 		s.ReleaseCompanyAI(id)
 	}
 	s.TickCommands = p.runTick
+	s.Lockstep = true // a multiplayer game: no shared choice from display state (sim PostMessage)
 	if p.S != nil { // a repair: the peer's windows keep their choices, its tool its ghost vehicle (a picture, sim ghostlayer.go)
 		s.Choices = p.S.Choices
 		s.VehicleGhost = p.S.VehicleGhost

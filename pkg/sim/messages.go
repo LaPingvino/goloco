@@ -95,6 +95,12 @@ func (m *Map) messageDuration(t MessageType) int64 {
 // shown (timeActive ≠ 0) the one with the most life left (duration + date −
 // today, which upstream names "oldest"; ages below 0 never qualify) goes,
 // else the same over all; the text formatted at posting (messageText).
+//
+// DEVIATION in multiplayer (Multiplayer: a lockstep game; Joop 2026-11-30): timeActive is one screen's display state — each
+// peer shows its own news — so upstream's rule would drop different
+// messages on different peers and part them. There the oldest message by
+// date goes, the first in the list on a tie (evictShared); single player
+// keeps upstream's rule exactly.
 func (m *Map) PostMessage(om *objects.ObjectManager, t MessageType, company uint8, a, b, c uint16) {
 	msg := Message{Type: t, CompanyID: company, Subjects: [3]uint16{a, b, c}, Date: m.CurrentDay}
 	if int(t) < len(MessageTypeDescriptors) && MessageTypeDescriptors[t].Flags&msgFlagShouldDedup != 0 {
@@ -104,7 +110,9 @@ func (m *Map) PostMessage(om *objects.ObjectManager, t MessageType, company uint
 			}
 		}
 	}
-	if len(m.Messages) >= kMaxMessages {
+	if len(m.Messages) >= kMaxMessages && m.Multiplayer() {
+		m.removeMessage(m.evictShared())
+	} else if len(m.Messages) >= kMaxMessages {
 		oldest, at := int64(-1), -1
 		age := func(e Message) int64 { return m.messageDuration(e.Type) + int64(e.Date) - int64(m.CurrentDay) }
 		for i, e := range m.Messages {
@@ -126,6 +134,26 @@ func (m *Map) PostMessage(om *objects.ObjectManager, t MessageType, company uint
 	msg.Text = m.messageText(msg, om)
 	m.Messages = append(m.Messages, msg)
 	m.aiNews(msg) // goloco: the company AIs hear it (companyai_events.go)
+}
+
+// Multiplayer reports a game whose peers each show their own screen: a
+// lockstep game (Lockstep, set on every peer, whatever the seats). A second
+// seat without lockstep is still one screen (a multiplayer save opened
+// alone), so upstream's rule holds there. Shared code must not read display
+// state when this is true.
+func (m *Map) Multiplayer() bool { return m.Lockstep }
+
+// evictShared is multiplayer's choice at the message limit (goloco, see
+// PostMessage): the oldest message by date, the first in the list on a tie
+// — from shared state only (type, date, order), never timeActive.
+func (m *Map) evictShared() int {
+	at := 0
+	for i, e := range m.Messages {
+		if e.Date < m.Messages[at].Date {
+			at = i
+		}
+	}
+	return at
 }
 
 // clearActiveMessage (0x00428E0F): the shown message no longer active, the

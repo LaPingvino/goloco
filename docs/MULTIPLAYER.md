@@ -233,8 +233,12 @@ What the sim must never depend on, and what this audit found:
       validates the placement again, so a place taken since is refused; a ghost industry neither keeps a
       real one from being founded within its distance nor counts towards the 128; a save made with
       either ghost up holds neither. Single player draws and plays the ghosts as before.
-  - Left (LOOP.md MULTIPLAYER (b)): the eviction at 200 messages reads timeActive (MessageManager::post),
-    so display state decides which message goes.
+  - *Done 2026-11-30 (Joop's rule).* The eviction at 200 messages: upstream's (MessageManager::post) drops a
+    message already shown (timeActive ≠ 0) first, so display state would decide which goes. Single player
+    keeps it exactly. In a lockstep game (`Map.Lockstep`, set by every `Peer` at each load, never saved) the
+    oldest message by date goes, the first in the list on a tie (`evictShared`, messages.go): shared state
+    only. Tests: `TestMessageEvictionRule` (sim), `TestMessageEvictionInSync` (lockstep: two peers with
+    different news shown stay on one hash past the limit; upstream's rule parts them).
 - **Process globals.**
   - `sim.Config` (the Options window's settings) is shared state that must be equal on all peers: the
     authority's settings travel with the checkpoint.

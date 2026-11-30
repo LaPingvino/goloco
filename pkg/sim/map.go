@@ -49,6 +49,11 @@ type Map struct {
 	// activeMessageIndex (messages.go; 0xFFFF none).
 	Messages           []Message
 	ActiveMessageIndex uint16
+	// Lockstep is set by pkg/lockstep on every peer of a multiplayer game
+	// (never saved: each peer sets it after a load). With it the sim takes
+	// no choice from one screen's display state (PostMessage's eviction,
+	// messages.go).
+	Lockstep bool
 	// AutosaveCheck is tickDate's autosaveCheck, at the end of every month
 	// (nil: none — the title, the tests).
 	AutosaveCheck func()

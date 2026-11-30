@@ -330,8 +330,12 @@ verify it, commit, update this file (queue + one tick-log line), stop. Don't sta
        trains). Shots main vs branch (diag roadghost / planeghost / shipghost / new industryghost): each ghost
        drawn the same, at the same place (the rest of the frame moves with the running game). Air and water
        ghosts are seen in those shots, not in a test (no save with aircraft or ships to lift). (2)
-       PostMessage's eviction at 200 messages prefers those already shown (timeActive ≠ 0, MessageManager::post):
-       display state decides shared state — a desync once a game holds 200 messages (Questions for Joop); (3) a
+       DONE 2026-11-30 (Joop's answer (c)): PostMessage's eviction at 200 messages — single player keeps
+       upstream's (the shown one with the most life left, MessageManager::post); in a lockstep game
+       (Map.Lockstep, set by every Peer) the oldest message by date goes, the first in the list on a tie, no
+       display state read (messages.go evictShared). Tests: TestMessageEvictionRule (upstream's choice kept in
+       single player; the shared rule whatever was shown), TestMessageEvictionInSync (two peers, B showing news,
+       400 ticks past the limit: one hash; on upstream's rule they part at tick 98); (3) a
        repair loads the authority's message display state (B's news may jump); (4) a save made at a rotation
        other than 0 with a money effect in flight holds the drifted position, the painter adds its drift again
        after the load (visual, a popup's life). Checked: title.dat and all 45 scenarios load with the second seat
@@ -1704,7 +1708,8 @@ markers in the ports (`// clickable: Options.cpp show_fps`), counted by the scri
 annotate the windows already ported, then put the real figure in docs/STATUS.md.
 
 ## Questions for Joop
-- (2026-11-29, MULTIPLAYER (b)) MessageManager::post, with 200 messages, drops one already shown (timeActive ≠ 0)
+- (ANSWERED 2026-11-30, Joop: (c) — done, see MULTIPLAYER (b) (2): single player upstream's rule, a lockstep
+  game drops the oldest by date, then list order) (2026-11-29, MULTIPLAYER (b)) MessageManager::post, with 200 messages, drops one already shown (timeActive ≠ 0)
   before one never shown — on two screens the shown ones differ, so the peers would drop different messages and
   part. Options: (a) the shared rule ignores timeActive (always the "all messages" pass: a deviation from
   upstream in single player too, rarely visible), (b) a shared "shown on any screen" flag set through a command,
@@ -2835,3 +2840,8 @@ annotate the windows already ported, then put the real figure in docs/STATUS.md.
   TestVehicleGhostOutOfState, TestIndustryGhostOutOfState, TestGhostsOutOfHash and TestViewOutOfSim with both
   ghosts; test-all, vet and the playthroughs green; diag shots main vs branch alike (new diag industryghost).
   Next before (c): (2) the message eviction by display state (Questions for Joop), (3)/(4) as listed.
+- 2026-11-30 (MULTIPLAYER (b) (2), Joop's answer (c)) — the 200-message eviction: single player keeps
+  MessageManager::post's rule; a lockstep game (Map.Lockstep, set by every Peer) drops the oldest message by date,
+  the first on a tie (messages.go evictShared). TestMessageEvictionRule, TestMessageEvictionInSync (two peers with
+  different news shown stay on one hash 400 ticks past the limit; upstream's rule parts them at tick 98).
+  Next before (c): (3)/(4) as listed.

@@ -370,3 +370,63 @@ func TestSpeedRecordText(t *testing.T) {
 		t.Errorf("text %q", got)
 	}
 }
+
+// At the limit single player keeps upstream's choice exactly
+// (MessageManager::post): among the shown messages the one with the most
+// life left (duration + date − today) goes, even when an older one was
+// never shown; with nothing shown, the same over all. A lockstep game
+// (Lockstep) drops the oldest by date instead, the first on a tie, whatever
+// was shown (Joop 2026-11-30).
+func TestMessageEvictionRule(t *testing.T) {
+	fill := func(lockstep bool) *Map {
+		m := &Map{ActiveMessageIndex: messageIDNull, CurrentDay: 1000, Lockstep: lockstep}
+		for i := range kMaxMessages {
+			m.CurrentDay = 1000 + uint32(i/4) // four a day: ties on dates
+			m.PostMessage(nil, MsgNewCompany, 0, uint16(i), 0, 0)
+		}
+		for i := range m.Messages {
+			m.Messages[i].TimeActive = 0
+		}
+		return m
+	}
+	evicted := func(m *Map) uint16 {
+		before := map[uint16]bool{}
+		for _, e := range m.Messages {
+			before[e.Subjects[0]] = true
+		}
+		m.PostMessage(nil, MsgNewCompany, 0, 999, 0, 0)
+		for _, e := range m.Messages {
+			delete(before, e.Subjects[0])
+		}
+		if len(m.Messages) != kMaxMessages || len(before) != 1 {
+			t.Fatalf("%d messages, %d gone", len(m.Messages), len(before))
+		}
+		for s := range before {
+			return s
+		}
+		return 0
+	}
+	// Single player: messages 5 and 120 were shown; 120 is the younger, so
+	// the one with the most life left goes — not the oldest (0).
+	m := fill(false)
+	m.Messages[5].TimeActive, m.Messages[120].TimeActive = 0xFFFF, 3
+	if got := evicted(m); got != 120 {
+		t.Errorf("single player, two shown: dropped %d, upstream drops 120", got)
+	}
+	// Single player, nothing shown: the newest (most life left; the first
+	// on a tie) of all.
+	m = fill(false)
+	if got := evicted(m); got != 196 {
+		t.Errorf("single player, none shown: dropped %d, upstream drops 196", got)
+	}
+	// Lockstep: the oldest by date, the first on a tie, shown or not.
+	for _, shown := range [][]int{nil, {5, 120}, {0, 1, 2, 3}} {
+		m = fill(true)
+		for _, i := range shown {
+			m.Messages[i].TimeActive = 0xFFFF
+		}
+		if got := evicted(m); got != 0 {
+			t.Errorf("lockstep, shown %v: dropped %d, the rule drops 0", shown, got)
+		}
+	}
+}
