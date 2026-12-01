@@ -34,6 +34,14 @@ import (
 //
 // Licence (checked 2026-11-25, Unifont 17.0.03): dual SIL OFL 1.1 and
 // GPLv2+ with the GNU Font Embedding Exception; no Reserved Font Name.
+//
+// An experiment (LOOP.md LANGUAGES (e)), off by default: a smaller bitmap
+// font for the medium fonts (normal and bold) and one for the small font,
+// GOLOCO_FALLBACK_FONT_MEDIUM / GOLOCO_FALLBACK_FONT_SMALL (a .bdf, e.g. Ark
+// Pixel 12 px or Galmuri 9). Such a font is drawn at its own size: its cell
+// is the ink box most of its kana, CJK and Hangul share (sizedMetrics), not
+// the header's ascent and descent, which carry leading. A rune it lacks
+// comes from Unifont as before; large always draws from Unifont.
 
 const (
 	fallbackCell     = 16 // Unifont's cell height (FONTBOUNDINGBOX 16 16 0 -2)
@@ -42,11 +50,12 @@ const (
 	fallbackBaseline = 1 + fallbackAscent // in the framed glyph: a 1 px frame as the Loco glyphs'
 )
 
-// glyphBits is one 1-bit glyph in a fallbackCell-row cell: rows of
-// width pixels, the baseline fallbackAscent rows down.
+// glyphBits is one 1-bit glyph in a cell (fallbackCell rows for Unifont):
+// rows of width pixels, the baseline ascent rows down.
 type glyphBits struct {
-	width int
-	rows  [][]bool
+	width  int
+	ascent int // rows above the baseline
+	rows   [][]bool
 }
 
 // glyphSource gives the bits of a rune's glyph, ok false without one.
@@ -61,6 +70,8 @@ type glyphSource interface {
 type fbGlyph struct {
 	body, outline, inset *ebiten.Image
 	advance              int
+	baseline             int // the framed glyph's baseline row (1 + ascent): fallbackBaseline for Unifont
+	lineH                int // its line height (cell + 2): fallbackLineH for Unifont
 }
 
 var (
@@ -68,14 +79,122 @@ var (
 	fallbackSrc    glyphSource
 	fallbackMu     sync.Mutex
 	fallbackGlyphs = map[rune]*fbGlyph{}
+
+	// The sized fonts (GOLOCO_FALLBACK_FONT_MEDIUM / _SMALL), nil without.
+	sizedOnce                     sync.Once
+	fallbackMedium, fallbackSmall *sizedFace
 )
 
-// setFallbackSource replaces the source (tests) and forgets cached glyphs.
+// sizedFace is a fallback font drawn at its own size and its glyphs.
+type sizedFace struct {
+	src    mapSource
+	ascent int // the cell's rows above the baseline
+	cell   int
+	glyphs map[rune]*fbGlyph
+}
+
+// setFallbackSource replaces the source (tests) and forgets cached glyphs;
+// no sized fonts.
 func setFallbackSource(s glyphSource) {
+	setFallbackFonts(s, nil, nil)
+}
+
+// setFallbackFonts replaces the Unifont source and the sized fonts for the
+// medium and small fonts (tests, specimen sheets) and forgets cached glyphs.
+func setFallbackFonts(s glyphSource, medium, small *sizedFace) {
 	fallbackOnce.Do(func() {})
+	sizedOnce.Do(func() {})
 	fallbackMu.Lock()
 	fallbackSrc, fallbackGlyphs = s, map[rune]*fbGlyph{}
+	fallbackMedium, fallbackSmall = medium, small
 	fallbackMu.Unlock()
+}
+
+// sizedFor is the sized font text in font draws its fallback glyphs from,
+// nil for Unifont.
+func sizedFor(font int) *sizedFace {
+	sizedOnce.Do(func() {
+		fallbackMedium = loadSizedFace(os.Getenv("GOLOCO_FALLBACK_FONT_MEDIUM"))
+		fallbackSmall = loadSizedFace(os.Getenv("GOLOCO_FALLBACK_FONT_SMALL"))
+	})
+	switch font {
+	case G1FontMediumNormal, G1FontMediumBold:
+		return fallbackMedium
+	case G1FontSmall:
+		return fallbackSmall
+	}
+	return nil
+}
+
+// loadSizedFace reads a sized fallback font (a .bdf or .hex), nil for "" or
+// a file that isn't one.
+func loadSizedFace(path string) *sizedFace {
+	if path == "" {
+		return nil
+	}
+	m, ok := loadFontFile(path).(mapSource)
+	if !ok {
+		log.Printf("[Font] %s: not a bitmap font (.bdf / .hex), not used", path)
+		return nil
+	}
+	f := newSizedFace(m)
+	log.Printf("[Font] sized fallback font %s: %d px cell, ascent %d", path, f.cell, f.ascent)
+	return f
+}
+
+// newSizedFace is m drawn at its own size.
+func newSizedFace(m mapSource) *sizedFace {
+	a, d := sizedMetrics(m)
+	return &sizedFace{src: m, ascent: a, cell: a + d, glyphs: map[rune]*fbGlyph{}}
+}
+
+// sizedMetrics is the ink box most of a font's kana, CJK and Hangul glyphs
+// share: the commonest top (rows above the baseline) and bottom (rows
+// below). A glyph reaching past it gets a taller cell of its own.
+func sizedMetrics(m mapSource) (ascent, descent int) {
+	tops, bots := map[int]int{}, map[int]int{}
+	for r, g := range m {
+		if r >= 0x3040 && r <= 0x9FFF || r >= 0xAC00 && r <= 0xD7A3 {
+			tops[int(g.bh)+int(g.by)]++
+			bots[-int(g.by)]++
+		}
+	}
+	mode := func(c map[int]int) int {
+		best, n := 0, 0
+		for v, k := range c {
+			if k > n || k == n && v > best {
+				best, n = v, k
+			}
+		}
+		return best
+	}
+	if len(tops) == 0 { // no CJK: the font's bounding box
+		for _, g := range m {
+			ascent, descent = max(ascent, int(g.bh)+int(g.by)), max(descent, -int(g.by))
+		}
+		return ascent, descent
+	}
+	return mode(tops), max(mode(bots), 0)
+}
+
+// glyph is r's glyph from the sized font, nil without one.
+func (f *sizedFace) glyph(r rune) *fbGlyph {
+	fallbackMu.Lock()
+	defer fallbackMu.Unlock()
+	if g, ok := f.glyphs[r]; ok {
+		return g
+	}
+	var g *fbGlyph
+	if rg, ok := f.src[r]; ok {
+		// the cell, grown for a glyph reaching past it
+		a := max(f.ascent, int(rg.bh)+int(rg.by))
+		d := max(f.cell-f.ascent, -int(rg.by))
+		if b, ok := f.src.glyphIn(r, a+d, a); ok {
+			g = framedGlyph(b)
+		}
+	}
+	f.glyphs[r] = g
+	return g
 }
 
 // needsFallback: a rune the Loco fonts have no glyph for (convertUnicodeToLoco
@@ -90,6 +209,11 @@ func needsFallback(r rune) bool {
 func fallbackFor(r rune, font int) *fbGlyph {
 	if phoneticFont(font) && isHangul(r) {
 		return nil
+	}
+	if f := sizedFor(font); f != nil && needsFallback(r) {
+		if g := f.glyph(r); g != nil {
+			return g
+		}
 	}
 	return fallbackGlyph(r)
 }
@@ -129,16 +253,18 @@ func fallbackGlyph(r rune) *fbGlyph {
 func framedGlyph(b glyphBits) *fbGlyph {
 	body, outline, inset := framedMasks(b)
 	return &fbGlyph{
-		body:    ebiten.NewImageFromImage(body),
-		outline: ebiten.NewImageFromImage(outline),
-		inset:   ebiten.NewImageFromImage(inset),
-		advance: b.width,
+		body:     ebiten.NewImageFromImage(body),
+		outline:  ebiten.NewImageFromImage(outline),
+		inset:    ebiten.NewImageFromImage(inset),
+		advance:  b.width,
+		baseline: 1 + b.ascent,
+		lineH:    len(b.rows) + 2,
 	}
 }
 
 // framedMasks are framedGlyph's planes as masks.
 func framedMasks(b glyphBits) (body, outline, inset *image.Alpha) {
-	w, h := b.width+2, fallbackCell+2
+	w, h := b.width+2, len(b.rows)+2
 	on := func(x, y int) bool {
 		x, y = x-1, y-1
 		return y >= 0 && y < len(b.rows) && x >= 0 && x < len(b.rows[y]) && b.rows[y][x]
@@ -164,7 +290,7 @@ func framedMasks(b glyphBits) (body, outline, inset *image.Alpha) {
 }
 
 // hasFallback reports whether str holds a rune drawn from the fallback font:
-// its line is then fallbackLineH tall and the Loco glyphs move down onto
+// its line is then taller (fallbackLine) and the Loco glyphs move down onto
 // the fallback's baseline.
 //
 // hasFallback is for text in a medium or large font; hasFallbackFont for a
@@ -172,19 +298,30 @@ func framedMasks(b glyphBits) (body, outline, inset *image.Alpha) {
 func hasFallback(str string) bool { return hasFallbackFont(str, G1FontMediumNormal) }
 
 func hasFallbackFont(str string, font int) bool {
+	ok, _, _, _ := fallbackLine(str, font)
+	return ok
+}
+
+// fallbackLine is the line str's fallback glyphs make in font: whether it
+// has any, its height and baseline (the tallest glyph's: Unifont's
+// fallbackLineH and fallbackBaseline), and whether a sized font drew one.
+func fallbackLine(str string, font int) (ok bool, lineH, base int, sized bool) {
+	sf := sizedFor(font)
 	for _, r := range phoneticRunes(str, font) {
-		if fallbackFor(r, font) != nil {
-			return true
+		if g := fallbackFor(r, font); g != nil {
+			ok = true
+			lineH, base = max(lineH, g.lineH), max(base, g.baseline)
+			sized = sized || sf != nil && sf.glyph(r) == g
 		}
 	}
-	return false
+	return
 }
 
 // TextLineHeight is the line height of str in a G1 font: the font's own, or
 // the fallback's when str has a fallback glyph (never less than the font's).
 func TextLineHeight(str string, font int) int {
-	if hasFallbackFont(str, font) {
-		return max(g1FontHeight(font), fallbackLineH)
+	if ok, lineH, _, _ := fallbackLine(str, font); ok {
+		return max(g1FontHeight(font), lineH)
 	}
 	return g1FontHeight(font)
 }
@@ -202,14 +339,20 @@ type rawGlyph struct {
 type mapSource map[rune]rawGlyph
 
 func (m mapSource) glyph(r rune) (glyphBits, bool) {
+	return m.glyphIn(r, fallbackCell, fallbackAscent)
+}
+
+// glyphIn is r's glyph in a cell rows tall, ascent of them above the
+// baseline.
+func (m mapSource) glyphIn(r rune, cell, ascent int) (glyphBits, bool) {
 	g, ok := m[r]
 	if !ok || g.bh <= 0 || len(g.bits)%int(g.bh) != 0 {
 		return glyphBits{}, false
 	}
 	dw, perRow := int(g.dw), len(g.bits)/int(g.bh)
-	out := glyphBits{width: dw}
-	top := fallbackAscent - (int(g.bh) + int(g.by)) // the box's first row in the cell
-	for y := 0; y < fallbackCell; y++ {
+	out := glyphBits{width: dw, ascent: ascent}
+	top := ascent - (int(g.bh) + int(g.by)) // the box's first row in the cell
+	for y := 0; y < cell; y++ {
 		row := make([]bool, dw)
 		if sy := y - top; sy >= 0 && sy < int(g.bh) {
 			for x, v := range hexRow(g.bits[sy*perRow:(sy+1)*perRow], perRow*4) {
@@ -360,7 +503,7 @@ func (s *otfSource) glyph(r rune) (glyphBits, bool) {
 		return glyphBits{}, false
 	}
 	w := adv.Round()
-	g := glyphBits{width: w}
+	g := glyphBits{width: w, ascent: fallbackAscent}
 	for y := 0; y < fallbackCell; y++ {
 		row := make([]bool, w)
 		for x := 0; x < w; x++ {

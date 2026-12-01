@@ -45,7 +45,7 @@ func (s *canvasSource) glyph(r rune) (glyphBits, bool) {
 	data := s.ctx.Call("getImageData", 0, 0, w, fallbackCell).Get("data")
 	buf := make([]byte, data.Get("length").Int())
 	js.CopyBytesToGo(buf, js.Global().Get("Uint8Array").New(data.Get("buffer")))
-	g := glyphBits{width: w}
+	g := glyphBits{width: w, ascent: fallbackAscent}
 	for y := 0; y < fallbackCell; y++ {
 		row := make([]bool, w)
 		for x := 0; x < w; x++ {

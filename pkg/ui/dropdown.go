@@ -496,7 +496,7 @@ func NewDropdownShowItemHeight(x, y, width, height int, colour uint8, items []Dr
 func tallItemHeight(items []DropdownItem, itemHeight int) int {
 	for _, it := range items {
 		if hasFallback(it.Text) {
-			return max(itemHeight, fallbackLineH)
+			itemHeight = max(itemHeight, TextLineHeight(it.Text, G1FontMediumNormal))
 		}
 	}
 	return itemHeight

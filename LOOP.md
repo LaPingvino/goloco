@@ -112,6 +112,43 @@ verify it, commit, update this file (queue + one tick-log line), stop. Don't sta
 >     LEFT: Joop to judge (Л as Λ; bold Ф is a blob; the large font's composed letters have no serifs where
 >     Latin had none to borrow); Ukrainian/other Cyrillic letters (і ї є ґ ў) not built — no pack uses them.
 
+> (e) EXPERIMENT 2026-12-01 (Joop: "CJK should be readable smaller too… give it some experimenting"; Unifont stays
+>     the newspaper/large font). Plumbing, default off: GOLOCO_FALLBACK_FONT_MEDIUM (medium normal + bold) and
+>     GOLOCO_FALLBACK_FONT_SMALL take a .bdf drawn at its own size (pkg/ui fallbackfont.go sizedFace); large always
+>     Unifont; a rune the sized font lacks comes from Unifont (the line then takes Unifont's 18 px). Metric: the cell
+>     is the commonest ink box of the font's kana/CJK/Hangul (top and bottom rows), NOT the BDF header's
+>     FONT_ASCENT/DESCENT (leading included: Ark 10 would be 14, Galmuri 11 16 — no gain); a taller glyph gets its
+>     own cell (nothing clipped). Line height = cell + 2, as Unifont's 16 → 18. Rows/dropdowns/row-stretch take the
+>     line's height instead of the fixed 18 (rowstretch.go: per-row heights). Default path: en-GB hash, the ja/zh/ko
+>     harness PNGs and the overflow count (2) identical before/after. TestSizedFallbackFont; sheets: TestCJKFontSheets
+>     (GOLOCO_CJK_SHEETS=dir GOLOCO_CJK_FONTS="name=medium.bdf[+small.bdf];…"), the runs in
+>     ~/.cache/goloco-work/cjk/run.sh; sheets ~/.cache/goloco-work/cjk/<lang>/sheet-<lang>-{options,other}.png (2×:
+>     Options tabs; town list + town window with a renamed town; time panel; newspaper in large = the fixed reference).
+>     Measured (TestTextFitsEveryLanguage's check, per candidate; line heights of the runs with fallback text):
+>       font (cell)            ja-JP          zh-CN                     ko-KR          coverage of the pack's runes > U+2000
+>       Unifont (16, ref)      0 ov, 18 px    0 ov, 18 px               2 ov, 18 px    all but emoji
+>       Ark Pixel 10 (9)       0 ov, 11/18    0 ov, 11 px ×23, 18 ×133  —              ja 87/242 missing, zh 476/749: a common-
+>                                                                                      character subset → mixed sizes, unusable
+>       Ark Pixel 12 (11)      0 ov, 13 px    0 ov, 13 px (7 lines 18)  —              ja 8 missing (✓❌总术 + emoji), zh 24
+>                                                                                      (即执拖斜施旋梁毁滚然燃窗筑簇缘翡警隧…)
+>       Galmuri 9 (9)          0 ov, 11 px    (233 hanzi missing)       0 ov, 11 px    ja 7, ko 7 (✓❌⁻ + emoji)
+>       Galmuri 11 (11)        —              —                         0 ov, 13 px    ko 7
+>     Ark Pixel has NO Hangul (its "ko" file is hanja forms only), so ko-KR = Galmuri. ja-JP is mostly untranslated
+>     (few CJK runs: 33). Galmuri 9 fits the Loco rows without any row stretch (11 px lines in 14 px rows); Ark 12 /
+>     Galmuri 11 at 13 px still overlap a little in the town list's 10 px rows (as Unifont does, worse).
+>     Licence: Ark Pixel (TakWolf, 2021) and Galmuri (Lee Minseo, 2019–2025) both SIL OFL 1.1, no Reserved Font Name
+>     (so a subset may keep the name; ship OFL.txt + copyright). Sizes (BDF / gzipped; subset = the pack's runes):
+>     Ark 10 531 KB/65 KB (ja subset 19 KB/3 KB); Ark 12 3.6 MB/0.52 MB (ja 234 glyphs 32/6 KB, zh 725 glyphs
+>     101/16 KB); Galmuri 9 2.5 MB/261 KB (ko 537 glyphs 64/7 KB; ja+ko 92/11 KB); Galmuri 11 2.8 MB/294 KB (ko
+>     74/7 KB); Unifont for comparison 9.2 MB/1.2 MB (ja+zh+ko subset 233/33 KB). A pack subset doesn't cover names
+>     a player types (those fall back to Unifont), so a full font (~0.3–0.5 MB gz) is the safer ship.
+>     RECOMMENDATION (Joop picks from the sheets): medium = Galmuri 9 for ko-KR and ja-JP (Loco-sized, no stretch,
+>     complete for both packs), Ark Pixel 12 zh_hans for zh-CN (the only near-complete simplified set; its 24 gaps
+>     fall to Unifont — or a second-tier Galmuri/Unifont-scaled fill); small = the same font (it is still taller than
+>     the 6 px Loco small font; the phonetic tiny text (c) stays the answer there). Not Ark 10 (subset). Not chosen
+>     yet: whether these fonts ship (embedded, like goloco's own letters) or are looked up like Unifont; per-locale
+>     choice (one env var serves every language now). Bold draws the same glyph as normal (as with Unifont).
+
 > PRIORITY (Joop 2026-11-15: "fix playability first, the rest can make do"). Ticks take from this order, top down:
 > 1. (step 1 done 2026-11-15: scripts/olref/econ prints a save's economy — compare OpenLoco's monthly autosaves of a
 >    save played on with goloco's (gosave -ticks N / its autosaves); next: run both from p-save's Weatherworld save,
