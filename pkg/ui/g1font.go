@@ -1,11 +1,13 @@
 package ui
 
 import (
-	"github.com/LaPingvino/goloco/pkg/gfx8"
-	"github.com/LaPingvino/goloco/pkg/i18n"
 	"image"
 	"image/color"
 	"os"
+
+	"github.com/LaPingvino/goloco/pkg/gfx8"
+	"github.com/LaPingvino/goloco/pkg/i18n"
+	"github.com/LaPingvino/goloco/pkg/sim"
 
 	"github.com/LaPingvino/goloco/pkg/assets"
 	"github.com/hajimehoshi/ebiten/v2"
@@ -69,6 +71,7 @@ func InitG1Font(g1 *assets.G1File) {
 	}
 	f.buildExtraGlyphs()
 	globalG1Font = f
+	sim.TextWidth = MeasureTextFont // the map labels' frames measured as they are drawn (LOOP.md LANGUAGES)
 }
 
 // glyphRef is the glyph a rune draws with in a font: its element, its key in

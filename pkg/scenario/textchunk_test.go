@@ -3,6 +3,8 @@ package scenario
 import (
 	"bytes"
 	"testing"
+
+	"github.com/LaPingvino/goloco/pkg/i18n"
 )
 
 // The wide texts (N56) survive a save: "?" in the 8-bit tables, the text in
@@ -36,5 +38,47 @@ func TestTextChunkRoundTrip(t *testing.T) {
 	}
 	if (&Scenario{UserStrings: []string{"x", "Čech"}, Messages: []MessageRecord{{Text: []byte("Caf\xe9")}}}).EncodeTextChunk() != nil {
 		t.Error("a chunk without wide text")
+	}
+}
+
+// Loco's Polish letters on Latin-1 code points (221 ą, 253 ż …) load as
+// their letters and save back byte for byte without a chunk; a typed ý / Ý
+// (goloco's own letters there, LOOP.md LANGUAGES) saves as upstream's y / Y
+// and comes back as itself through the chunk; a typed ø as o (upstream).
+func TestLatin1CodePointsRoundTrip(t *testing.T) {
+	i18n.RegisterOwnGlyph('ý')
+	i18n.RegisterOwnGlyph('Ý')
+	polish := []byte{'G', 0xF3, 'r', 'a', ' ', 0xDD, 0xFD, 0xC6, 0xD0, 0xD8, 0xDE, 0xE6, 0xF0, 0xF8, 0xFE}
+	gs := make([]byte, GameStateSize)
+	copy(gs[userStringsOffset+2*userStringSize:], polish)
+	sc := &Scenario{UserStrings: parseUserStrings(gs)}
+	if want := "Góra ążŃŚŻćęńśź"; sc.UserStrings[2] != want {
+		t.Fatalf("loaded %q, want %q", sc.UserStrings[2], want)
+	}
+	if sc.EncodeTextChunk() != nil {
+		t.Error("a chunk for Loco's own letters")
+	}
+	sc.Raw = nil
+	out := sc.EncodeGameState()
+	if got := out[userStringsOffset+2*userStringSize : userStringsOffset+2*userStringSize+len(polish)+1]; !bytes.Equal(got, append(polish, 0)) {
+		t.Errorf("saved % x, want % x", got, polish)
+	}
+
+	sc.UserStrings[3] = "Brýně Ýo ø"
+	out = sc.EncodeGameState()
+	if got := out[userStringsOffset+3*userStringSize : userStringsOffset+3*userStringSize+11]; string(got) != "Bryne Yo o\x00" {
+		t.Errorf("8-bit %q, want y, Y and o as upstream", got)
+	}
+	chunk := sc.EncodeTextChunk()
+	if chunk == nil {
+		t.Fatal("no chunk for ý")
+	}
+	back := &Scenario{UserStrings: parseUserStrings(out)}
+	back.decodeTextChunk(chunk)
+	if back.UserStrings[3] != "Brýně Ýo ø" {
+		t.Errorf("loaded back %q", back.UserStrings[3])
+	}
+	if back.UserStrings[2] != sc.UserStrings[2] {
+		t.Errorf("Polish %q", back.UserStrings[2])
 	}
 }

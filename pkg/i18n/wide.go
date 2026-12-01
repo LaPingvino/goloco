@@ -16,7 +16,9 @@ const LocoWide = 2
 // IsWide is a rune the Loco code page has no glyph for: above Latin-1 and
 // converted to '?', or a letter goloco draws itself (HasOwnGlyph: ə, ş …,
 // which convertUnicodeToLoco strips to e, s …) — kept as itself in memory.
-func IsWide(r rune) bool { return r > 0xFF && (LocoChar(r) == '?' || ownGlyphs[r]) }
+// ý and Ý (U+00FD, U+00DD) are own letters inside Latin-1: their code points
+// are Loco's ż and ą, so they are wide too (an 8-bit field gets y / Y).
+func IsWide(r rune) bool { return ownGlyphs[r] || r > 0xFF && LocoChar(r) == '?' }
 
 // ownGlyphs are the letters goloco's fonts draw though Locomotion's lack them
 // (pkg/ui g1extra.go composes them; LOOP.md LANGUAGES (a)).
@@ -47,13 +49,65 @@ func NameLoco(s string) string {
 	}
 	b := make([]byte, 0, len(s))
 	for _, r := range s {
-		if r <= 0xFF {
+		if r < 0x20 { // control codes pass as they are
 			b = append(b, byte(r))
 		} else {
 			b = AppendLoco(b, r)
 		}
 	}
 	return string(b)
+}
+
+// The Loco code page and goloco's strings. goloco's strings carry Loco codes
+// as runes (170 ▼), but language packs and typed text are Unicode — the two
+// agree except where Latin-1 and Loco differ: Loco puts Polish letters on
+// eleven Latin-1 code points (198 Ń, 208 Ś, 216 Ż, 221 ą, 222 ć, 230 ę,
+// 240 ń, 248 ś, 253 ż, 254 ź), which convertUnicodeToLoco reads as Æ Ð Ø Ý Þ
+// æ ð ø ý þ (stripped to A D O Y T a d o y t). So a string never holds those
+// Loco codes as runes: Loco bytes come in as their Unicode letter (LocoRune,
+// upstream's convertLocoToUnicode) and runes go out through convertUnicodeToLoco
+// (LocoByte) — a loaded ż stays ż, a typed ý is ý (goloco's own letter), and
+// each saves as upstream would.
+
+// locoToRune is LocoRune's table, made from unicodeToLoco at init.
+var locoToRune [256]rune
+
+func init() {
+	for c := range locoToRune {
+		locoToRune[c] = rune(c)
+	}
+	for c := 0x80; c <= 0xFF; c++ {
+		if _, ok := unicodeToLoco[rune(c)]; !ok {
+			continue // the code point means the Loco code already
+		}
+		for u, l := range unicodeToLoco {
+			if u > 0xFF && int(l) == c && (locoToRune[c] == rune(c) || u < locoToRune[c]) {
+				locoToRune[c] = u // kUnicodeToLocoTable's letter (one per code)
+			}
+		}
+	}
+}
+
+// LocoRune is a Loco byte as a rune of goloco's strings (convertLocoToUnicode
+// for the codes whose Latin-1 code point means another letter).
+func LocoRune(c byte) rune { return locoToRune[c] }
+
+// LocoByte is a rune of goloco's strings as the byte an 8-bit field holds
+// (convertUnicodeToLoco; control codes as they are).
+func LocoByte(r rune) byte {
+	if r >= 0 && r < 0x20 {
+		return byte(r)
+	}
+	return byte(LocoChar(r))
+}
+
+// LocoRunes is Loco bytes as a string of runes (LocoRune each).
+func LocoRunes(b string) string {
+	r := make([]rune, len(b))
+	for i := 0; i < len(b); i++ {
+		r[i] = LocoRune(b[i])
+	}
+	return string(r)
 }
 
 // DecodeWide reads a LocoWide sequence at b[i] (b[i] == LocoWide): the rune

@@ -31,7 +31,7 @@ func FromLocoBytes(s string) string {
 			i += n
 			continue
 		}
-		r = append(r, rune(s[i]))
+		r = append(r, i18n.LocoRune(s[i]))
 		i++
 	}
 	return string(r)
@@ -44,13 +44,13 @@ func charWidth(font int, r rune) int {
 	if globalG1Font == nil {
 		return 0
 	}
-	if r > 255 && (i18n.HasOwnGlyph(r) || phoneticFont(font) && isHangul(r)) { // goloco's own letters (g1extra.go), the phonetic text's (phonetic.go)
+	if i18n.HasOwnGlyph(r) || phoneticFont(font) && isHangul(r) { // goloco's own letters (g1extra.go: ý too), the phonetic text's (phonetic.go)
 		return globalG1Font.drawString(nil, string(r), font, 0, 0, 1, nil)
 	}
-	if r < 32 || r > 255 {
+	if r < 32 {
 		return 0
 	}
-	return int(globalG1Font.widths[font][r-32])
+	return globalG1Font.ref(font, r).adv // as drawString: the rune's Loco code (ż U+017C is 253, ø is o)
 }
 
 // wrapLines is wrapString and wrapStringTicker in one: the lines the text

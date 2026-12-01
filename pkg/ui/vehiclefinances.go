@@ -114,7 +114,6 @@ func Comma16(n int) string {
 // from (4, 46): the last income — its line, then each cargo's 4 px in, 12
 // apart —, 5 px, the average speed when there was one (then 15), the running
 // cost (10), the monthly profit; the sale value 14 px above the bottom.
-// PARTIAL: drawStringLeftWrapped's wrapping (a cargo line is one line here).
 func (w *VehicleWindow) drawFinances(screen *ebiten.Image) {
 	g1 := globalG1Font.g1
 	prim, _ := g1.GetPaletteMap(int(w.TitleColour))
@@ -138,21 +137,27 @@ func (w *VehicleWindow) drawFinances(screen *ebiten.Image) {
 	black, win2 := pal[paletteBlack0], pal[gfx8.Shade(sec, 9)]
 	f := &w.Finances
 	x, y := w.X+4, w.Y+46
-	drawFormatted(screen, x, y, f.IncomeHeader, win2, black)
+	// Each line within the window (a translation longer than the English
+	// steps down a font, textfit.go; LOOP.md LANGUAGES): the panel less 4 px
+	// a side.
+	lw8 := w.W - 8
+	drawFormattedFit(screen, x, y, lw8, f.IncomeHeader, win2, black, black)
 	y += 10
-	for _, l := range f.Income {
-		drawFormatted(screen, x+4, y, l, win2, black)
+	for _, l := range f.Income { // drawStringLeftWrapped at width − 12; the pen 12 down whatever it took (upstream's TODO)
+		for k, ln := range wrapFormatted(l, w.W-12) {
+			drawFormatted(screen, x+4, y+10*k, ln, win2, black)
+		}
 		y += 12
 	}
 	y += 5
 	if f.AverageSpeed != "" {
-		drawFormatted(screen, x, y, f.AverageSpeed, win2, black)
+		drawFormattedFit(screen, x, y, lw8, f.AverageSpeed, win2, black, black)
 		y += 10 + 5
 	}
-	drawFormatted(screen, x, y, f.RunningCost, win2, black)
+	drawFormattedFit(screen, x, y, lw8, f.RunningCost, win2, black, black)
 	y += 10
-	drawFormatted(screen, x, y, f.Profit, win2, black)
-	drawFormatted(screen, x, w.Y+w.H-14, f.SaleValue, win2, black)
+	drawFormattedFit(screen, x, y, lw8, f.Profit, win2, black, black)
+	drawFormattedFit(screen, x, w.Y+w.H-14, lw8, f.SaleValue, win2, black, black)
 }
 
 // Comma32 is {COMMA32}: as {COMMA16}, for a 32-bit value.

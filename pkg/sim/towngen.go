@@ -2,6 +2,7 @@ package sim
 
 import (
 	"github.com/LaPingvino/goloco/pkg/core"
+	"github.com/LaPingvino/goloco/pkg/i18n"
 	"github.com/LaPingvino/goloco/pkg/objects"
 	"github.com/LaPingvino/goloco/pkg/olmath"
 	"github.com/LaPingvino/goloco/pkg/scenario"
@@ -188,10 +189,11 @@ func (m *Map) GenerateTownName(i int, g1 G1Raw, om *objects.ObjectManager) bool 
 			m.countSurroundingWaterTiles(tx-6, ty) > threshold || m.countSurroundingWaterTiles(tx, ty-6) > threshold
 	}
 	for attempts := 400; attempts > 0; attempts-- {
-		name, flags := tn.NameFromRand(p.RandNext())
-		if name == "" || len(name) > kUserStringSize || MediumBoldStringWidth(g1, name) > 200 {
+		raw, flags := tn.NameFromRand(p.RandNext())
+		if raw == "" || len(raw) > kUserStringSize || MediumBoldStringWidth(g1, raw) > 200 {
 			continue
 		}
+		name := i18n.LocoRunes(raw) // the object's Loco bytes as goloco's strings carry them (a user string)
 		if flags&objects.TownNameAdjacentToLargeWater != 0 && !waterAbove(65) {
 			continue
 		}

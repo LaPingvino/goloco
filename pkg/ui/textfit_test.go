@@ -13,6 +13,9 @@ import (
 	"github.com/LaPingvino/goloco/pkg/assets"
 	"github.com/LaPingvino/goloco/pkg/i18n"
 	"github.com/LaPingvino/goloco/pkg/jukebox"
+	"github.com/LaPingvino/goloco/pkg/scenario"
+	"github.com/LaPingvino/goloco/pkg/sim"
+	L "github.com/LaPingvino/goloco/pkg/uilayout"
 	"github.com/hajimehoshi/ebiten/v2"
 )
 
@@ -138,8 +141,144 @@ func fitWindows() []fitWindow {
 	add("vehicleList", func() Win {
 		return NewVehicleList(sw, 0, []VehicleRow{{Name: "Locomotive 1", Profit: 1000, AgeYears: 2, Reliability: 80}}, 0, 1, nil)
 	})
+	// The windows a game opens (LOOP.md LANGUAGES (b)'s "can't open yet"),
+	// with the text cmd/goloco formats for them made the same way here.
+	for tab := 0; tab < 5; tab++ {
+		add(fmt.Sprintf("vehicle/tab%d", tab), func() Win { return fitVehicleWindow(tab) })
+	}
+	for _, tab := range []int{sim.MapTabOverall, sim.MapTabVehicles} {
+		add(fmt.Sprintf("map/tab%d", tab), func() Win {
+			w := NewMapWindow(nil, 0, 1)
+			w.X, w.Y, w.Tab = 20, 40, tab
+			w.Key = func(tab int) []MapKeyRow {
+				if tab == sim.MapTabVehicles {
+					return MapVehiclesKey()
+				}
+				return MapOverallKey()
+			}
+			w.Status = func(tab int, hover uint32) string {
+				if tab == sim.MapTabVehicles {
+					return sim.MapVehicleStatus([6]uint16{3, 2, 1, 0, 0, 1}, hover)
+				}
+				return ""
+			}
+			w.Update(0, 0, false, false)
+			return w
+		})
+	}
+	for tab := 0; tab < 4; tab++ {
+		add(fmt.Sprintf("construction/tab%d", tab), func() Win { return newFitConstruction(tab) })
+	}
+	add("news", func() Win {
+		n := NewNewsWindow(true, true, true, sw, sh)
+		n.Year, n.Date = 1960, L.DateDMY(15, i18n.Month(3), 1960)
+		n.Text = FromLocoBytes(fitLocoText(FillArgs(i18n.Str(i18n.MessageNewVehicleInvented), "Steam Locomotive")))
+		return n
+	})
+	add("scenarioSelect", func() Win {
+		m := &scenario.ScenarioMeta{Name: "Mountain Mayhem", HasObjective: true, Description: "Build a rail network linking the mountain towns.", StartYear: 1900}
+		w := NewScenarioSelect([]*scenario.ScenarioMeta{m}, sw, sh)
+		w.Selected = m
+		w.ObjectiveText = func(*scenario.ScenarioMeta) string {
+			return ChallengeObjectiveText(ChallengeObjective{Type: 0, Flags: 4, CompanyValue: 1000000, TimeLimitYears: 20})
+		}
+		return w
+	})
 	return out
 }
+
+// fitLocoText is a pack string as Loco bytes (sim's locoText): each rune its
+// Loco code, a wide one as i18n.LocoWide + UTF-8.
+func fitLocoText(s string) string {
+	var b []byte
+	for _, r := range strings.ReplaceAll(s, "{NEWLINE}", "\x05") {
+		if r < 0x20 {
+			b = append(b, byte(r))
+			continue
+		}
+		b = i18n.AppendLoco(b, r)
+	}
+	return string(b)
+}
+
+// fitVehicleWindow is a train's Vehicle window on a tab, its lines formatted
+// as cmd/goloco's vehicleFinances / vehicleCargo / routeLines /
+// vehicleDetailsStats make them.
+func fitVehicleWindow(tab int) Win {
+	cash := L.Currency48(12345)
+	w := &VehicleWindow{WinBase: WinBase{WinType: WindowTypeVehicle, X: 20, Y: 40, W: VehicleWindowSize[0], H: VehicleWindowSize[1]},
+		Title: "Locomotive 1", Tab: tab, Hover: -1, RouteSel: -1,
+		Main:  VehicleMainState{Own: true},
+		State: VehicleDetailsState{Own: true, Placed: true},
+		Stats: VehicleDetailsStats{TotalPower: 1200, TotalWeight: 240, MaxSpeed: 120, Reliability: 80, TotalLength: 64, CarCount: 3},
+		Finances: VehicleFinances{
+			IncomeHeader: FillArgs(i18n.Str(i18n.LastIncomeOnDate), L.DateDMY(15, i18n.Month(3), 1952)),
+			Income:       []string{FillArgs(i18n.Str(i18n.TransportedBlocksInDays), "{COMMA16} tonnes of Coal", Comma16(40), Comma16(12), Comma16(9), cash)},
+			AverageSpeed: FillArgs(i18n.Str(i18n.LastJourneyAverageSpeed), L.Velocity(80)),
+			RunningCost:  FillArgs(i18n.Str(i18n.VehicleMonthlyRunningCost), cash),
+			Profit:       FillArgs(i18n.Str(i18n.VehicleMonthlyProfit), cash),
+			SaleValue:    FillArgs(i18n.Str(i18n.SaleValueOfVehicle), cash),
+		},
+		Cargo: VehicleCargo{
+			Total:    FillArgs(i18n.Str(i18n.TotalStringid), i18n.Str(i18n.CargoEmpty2)),
+			Capacity: FillArgs(i18n.Str(i18n.VehicleCapacityStringid), "40 tonnes"),
+			Rows:     []VehicleCargoRow{{Lines: []string{i18n.Str(i18n.CargoEmpty)}}},
+		},
+		Route: []RouteLine{
+			{Text: strings.TrimSpace(strings.Replace(strings.Replace(i18n.Label(i18n.OrdersStopAt), "{STRINGID}", "Kingsbridge Station", 1), "{SPRITE}", "", 1)), Current: true},
+			{Text: i18n.Label(i18n.OrdersEnd)},
+		},
+	}
+	switch tab {
+	case 2:
+		w.H = max(w.H, 180)
+	case 4:
+		w.H = max(w.H, VehicleRouteMinHeight)
+	}
+	return w
+}
+
+// fitConstruction is the construction window as cmd/goloco draws it: the
+// frame, the current tab's content, the caption over them.
+type fitConstruction struct {
+	WinBase
+	f   *ConstructionFrame
+	tab int
+}
+
+func newFitConstruction(tab int) *fitConstruction {
+	f := &ConstructionFrame{X: 20, Y: 40, Title: "Railway", Tab: tab, TabFrames: 16}
+	switch tab {
+	case 1:
+		f.H = StationTabHeight(fitStationTab())
+	case 2:
+		f.W, f.H = SignalTabW, SignalTabH
+	case 3:
+		f.H = OverheadTabH
+	}
+	return &fitConstruction{WinBase: WinBase{X: f.X, Y: f.Y, W: f.Width(), H: f.Height()}, f: f, tab: tab}
+}
+
+func fitStationTab() StationTabState {
+	return StationTabState{Name: "Brick Station", Cost: 12000}
+}
+
+func (c *fitConstruction) Draw(screen *ebiten.Image) {
+	c.f.Draw(screen)
+	defer c.f.DrawCaption(screen)
+	switch c.tab {
+	case 0:
+		DrawConstructionTab(screen, c.f, ConstructionTabState{Traits: 0xFFFF, Piece: "straight", Gradient: "level", Cost: 1234, BridgeImage: -1})
+	case 1:
+		DrawStationTab(screen, c.f, fitStationTab())
+	case 2:
+		DrawSignalTab(screen, c.f, SignalTabState{Name: "Semaphore Signals", Description: "Early mechanical signals", Both: true, Step: 4, Cost: 900})
+	case 3:
+		DrawOverheadTab(screen, c.f, OverheadTabState{Names: [4]string{"Overhead Electric", "", "", ""}, Selected: 1})
+	}
+}
+
+func (c *fitConstruction) HandleClick(x, y int) {}
 
 // openSafe opens fw and draws it once, nil (logged) when either panics: a
 // window that needs a game the harness doesn't have.

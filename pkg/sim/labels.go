@@ -1,5 +1,7 @@
 package sim
 
+import "github.com/LaPingvino/goloco/pkg/i18n"
+
 // Name labels' frames: Town::updateLabel (Town.cpp) and Station::updateLabel
 // (Station.cpp 0x0048DCA5) — the box a town's or station's name takes at
 // each zoom, which drawTownNames / drawStationNames then test and draw at.
@@ -19,14 +21,29 @@ var (
 	kZoomToStationBorder = [4]struct{ width, height int }{{3, 11}, {3, 11}, {1, 7}, {1, 7}}
 )
 
+// TextWidth, when set, is the interface's getStringWidth in a G1 font — the
+// glyphs the labels are drawn with (pkg/ui InitG1Font sets it to
+// ui.MeasureTextFont): the game's letters, goloco's own (ş, ə, ý, Cyrillic,
+// the phonetic small text) and the fallback font's (CJK, Hangul). Nil
+// (headless, tests without the font): the game's glyph widths alone.
+var TextWidth func(s string, font int) int
+
 // stringWidth is Gfx::TextRenderer::getStringWidth on plain text in a font:
-// each character's glyph width − 1 (characters 123–150 none). Runes are
-// Loco codes (names are ASCII; the transport icons 177–184).
+// each character's glyph width − 1 (characters 123–150 none). The text is
+// as goloco's strings carry it (runes: Loco codes, a renamed town's
+// Unicode); measured as the interface draws it when it can (TextWidth), so a
+// label with letters the game's font lacks gets a frame that fits it.
 func stringWidth(g1 G1Raw, font int, s string) int {
+	if TextWidth != nil {
+		return TextWidth(s, font)
+	}
 	w := 0
 	for _, r := range s {
-		chr := int(r)
-		if chr < 32 || chr > 255 || chr >= 123 && chr <= 150 {
+		if r < 32 {
+			continue
+		}
+		chr := int(i18n.LocoByte(r)) // convertUnicodeToLoco: ż U+017C is 253, a letter without a glyph "?"
+		if chr >= 123 && chr <= 150 {
 			continue
 		}
 		if gw, _, _, ok := g1.ElementRaw(g1FontBase + font*224 + chr - 32); ok {
@@ -35,6 +52,10 @@ func stringWidth(g1 G1Raw, font int, s string) int {
 	}
 	return w
 }
+
+// LabelWidth is stringWidth: a label's text width in a font as its frame
+// takes it.
+func LabelWidth(g1 G1Raw, font int, s string) int { return stringWidth(g1, font, s) }
 
 // UpdateTownLabel is Town::updateLabel: the name centred 48 px above the
 // town's tile centre on the ground, 11 high, 2 wider than the text in that

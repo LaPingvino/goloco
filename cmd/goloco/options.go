@@ -105,6 +105,7 @@ func (g *Game) openOptionsWindow() {
 		w.PhoneticText = ui.PhoneticText()
 		w.OnPhoneticText = func(on bool) {
 			ui.SetPhoneticText(on)
+			g.w.UpdateLabels() // the small-font station labels change width
 			if err := setGolocoConfigValues([][2]string{{"smallText", smallTextValue(on)}}); err != nil {
 				log.Printf("[Options] saving the small text: %v", err)
 			}

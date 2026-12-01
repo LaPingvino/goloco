@@ -128,10 +128,7 @@ func putCString(b []byte, s string, n int) {
 		if i >= n-1 {
 			break
 		}
-		if r > 0xFF {
-			r = rune(i18n.LocoChar(r)) // convertUnicodeToLoco: a wide rune (N56) is "?", GolocoText keeps it
-		}
-		b[i] = byte(r)
+		b[i] = i18n.LocoByte(r) // convertUnicodeToLoco: a wide rune (N56) is "?" or its letter stripped, GolocoText keeps it
 		i++
 	}
 	b[i] = 0

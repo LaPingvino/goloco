@@ -257,7 +257,50 @@ func (w *ScenarioSelectWindow) Draw(screen *ebiten.Image) {
 	if m.MaxCompetitors > 0 {
 		comp = strings.Replace(i18n.Str(i18n.ChallengeCompetingCompaniesUpTo), "{INT16}", itoa3(int(m.MaxCompetitors)), 1)
 	}
-	drawFormatted(screen, bx, y, comp, win2, black)
+	for _, ln := range wrapFormatted(comp, 170) { // drawStringLeftWrapped(…, 170, …)
+		drawFormatted(screen, bx, y, ln, win2, black)
+		y += 10
+	}
+}
+
+// wrapFormatted is wrapString for a pack string with colour codes: its
+// lines at width px in medium bold (the codes measure nothing), each line
+// after the first opening with the colour the text had at its break.
+func wrapFormatted(s string, width int) []string {
+	var lines []string
+	line, colour := "", ""
+	var words []string // split at the spaces outside {…} ("{COLOUR BLACK}" holds one)
+	depth, start := 0, 0
+	for i := 0; i < len(s); i++ {
+		switch s[i] {
+		case '{':
+			depth++
+		case '}':
+			depth = max(depth-1, 0)
+		case ' ':
+			if depth == 0 {
+				words, start = append(words, s[start:i]), i+1
+			}
+		}
+	}
+	words = append(words, s[start:])
+	for _, word := range words {
+		try := word
+		if line != "" {
+			try = line + " " + word
+		}
+		if w, _ := MeasureTextBold(stripCodes(try)); w > width && line != "" {
+			lines = append(lines, line)
+			for _, c := range []string{"{COLOUR BLACK}", "{COLOUR WINDOW_2}"} {
+				if i := strings.LastIndex(line, c); i >= 0 && i >= strings.LastIndex(line, "{COLOUR") {
+					colour = c
+				}
+			}
+			try = colour + word
+		}
+		line = try
+	}
+	return append(lines, line)
 }
 
 // drawFormatted draws a pack string's text with its {COLOUR WINDOW_2} /

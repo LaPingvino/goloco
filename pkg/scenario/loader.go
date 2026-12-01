@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/LaPingvino/goloco/pkg/assets"
+	"github.com/LaPingvino/goloco/pkg/i18n"
 )
 
 // DefaultMapSize is the standard Locomotion map dimension (384×384).
@@ -1387,8 +1388,8 @@ const (
 	UserStringsStart = 0x8000
 )
 
-// parseUserStrings returns the user strings (NUL-terminated, Latin-1 as the
-// game stores them). nil if the chunk is too short.
+// parseUserStrings returns the user strings (NUL-terminated Loco bytes as the
+// game stores them, as runes: i18n.LocoRunes). nil if the chunk is too short.
 func parseUserStrings(gs []byte) []string {
 	off := userStringsOffset
 	return parseUserStringsAt(gs, off)
@@ -1411,11 +1412,7 @@ func parseUserStringsAt(b []byte, off int) []string {
 		for n < len(rec) && rec[n] != 0 {
 			n++
 		}
-		r := make([]rune, n)
-		for k := 0; k < n; k++ {
-			r[k] = rune(rec[k])
-		}
-		out[i] = string(r)
+		out[i] = i18n.LocoRunes(string(rec[:n]))
 	}
 	return out
 }
@@ -1929,15 +1926,11 @@ func parseWaves(gs []byte) (w [MaxWaves]Wave) {
 	return w
 }
 
-// cString is a NUL-terminated Latin-1 string field.
+// cString is a NUL-terminated string field (Loco bytes; i18n.LocoRunes).
 func cString(b []byte) string {
 	n := 0
 	for n < len(b) && b[n] != 0 {
 		n++
 	}
-	r := make([]rune, n)
-	for i := range r {
-		r[i] = rune(b[i])
-	}
-	return string(r)
+	return i18n.LocoRunes(string(b[:n]))
 }

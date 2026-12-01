@@ -88,11 +88,11 @@ func (sc *Scenario) decodeTextChunk(c []byte) {
 }
 
 // locoRunesBytes is a user string as parseUserStrings gives it (one rune a
-// byte) back as its bytes.
+// byte, i18n.LocoRune) back as its bytes.
 func locoRunesBytes(s string) string {
 	b := make([]byte, 0, len(s))
 	for _, r := range s {
-		b = append(b, byte(r))
+		b = append(b, i18n.LocoByte(r))
 	}
 	return string(b)
 }

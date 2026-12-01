@@ -45,12 +45,39 @@ func TestOwnGlyphsWide(t *testing.T) {
 	}
 }
 
-// YAML's single-quoted values (pl-PL, sv-SE, nl-NL) lose their quotes; ''
+// YAML's single-quoted values (pl-PL, sv-SE, nl-NL) lose their quotes; ”
 // inside is one quote.
 func TestUnquoteSingle(t *testing.T) {
 	for in, want := range map[string]string{`'{COLOUR BLACK}Wybierz'`: "{COLOUR BLACK}Wybierz", `'it''s'`: "it's", `"a"`: "a", `bare `: "bare"} {
 		if got := unquote(in); got != want {
 			t.Errorf("unquote(%s) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+// Loco bytes come in as runes that go back to the same byte (LocoRune,
+// LocoByte), the Polish letters on Latin-1 code points as themselves; only
+// 255 has no Loco letter (convertLocoToUnicode gives ÿ, which is y).
+func TestLocoRuneRoundTrip(t *testing.T) {
+	for c := 0x20; c <= 0xFF; c++ {
+		r := LocoRune(byte(c))
+		if got := LocoByte(r); int(got) != c && c != 0xFF {
+			t.Errorf("Loco %d → %U → %d", c, r, got)
+		}
+	}
+	for c, want := range map[byte]rune{198: 'Ń', 208: 'Ś', 216: 'Ż', 221: 'ą', 222: 'ć', 230: 'ę', 240: 'ń', 248: 'ś', 253: 'ż', 254: 'ź', 233: 'é', 'A': 'A', 170: 170} {
+		if got := LocoRune(c); got != want {
+			t.Errorf("LocoRune(%d) = %q, want %q", c, got, want)
+		}
+	}
+	RegisterOwnGlyph('ý')
+	if !IsWide('ý') || IsWide('é') || IsWide('ż') {
+		t.Error("ý is wide (own letter on ż's code point); é and ż are Loco's")
+	}
+	if got := NameLoco("ý-ż"); got != "\x02ý-\xfd" {
+		t.Errorf("NameLoco %q", got)
+	}
+	if got := StripWide([]byte(NameLoco("Brýno"))); string(got) != "Bryno" {
+		t.Errorf("stripped %q", got)
 	}
 }

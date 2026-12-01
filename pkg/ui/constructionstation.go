@@ -126,7 +126,7 @@ func DrawStationTab(screen *ebiten.Image, f *ConstructionFrame, st StationTabSta
 	}
 	if st.Cost != 0 { // "{COLOUR WINDOW_2}Cost: {COLOUR BLACK}{CURRENCY32}", drawStringCentred
 		text := pal[gfx8.Shade(sec, 9)]
-		label, amount := "Cost: ", L.Currency48(st.Cost)
+		label, amount := buildCostLabel(), L.Currency48(st.Cost)
 		lw, _ := MeasureTextBold(label)
 		aw, _ := MeasureTextBold(amount)
 		x := f.X + 69 - (lw+aw)/2

@@ -51,8 +51,17 @@ verify it, commit, update this file (queue + one tick-log line), stop. Don't sta
 >     the e turned, Ə stretched to cap height; outline planes by the rule the fonts follow, TestExtraGlyphOutlineRule):
 >     ə Ə ı İ ğ Ğ ş Ş ý Ý č Č ď Ď ě Ě ň Ň ř Ř š Š ť Ť ů Ů ž Ž ľ Ľ ĺ Ĺ ŕ Ŕ – „. Every Latin letter of every pack now has a
 >     glyph. Still via the Unifont fallback (as designed): Cyrillic, Hangul, CJK, kana, and ja-JP's … ー, ko-KR's →,
->     tr-TR's ₺. lococonv_gen.go regenerated (tools/gen-lococonv: upstream's new ə → e). LEFT: sim labels.go/towngen.go
->     stringWidth skip runes > 255 (a renamed town with ş measures narrow); typed ý/Ý (≤ U+00FF) still saves as Loco 253.
+>     tr-TR's ₺. lococonv_gen.go regenerated (tools/gen-lococonv: upstream's new ə → e).
+>     DONE 2026-12-01 (the two LEFTs): map labels measure as drawn — sim.TextWidth (set by ui.InitG1Font to
+>     MeasureTextFont; nil headless = the g1 widths) sizes town/station frames with own letters, Cyrillic, phonetic
+>     small text, Unifont (TestLabelWidthMatchesDrawing); the phonetic toggle relabels. Loco bytes ↔ runes are now
+>     unambiguous (i18n.LocoRune/LocoByte/LocoRunes, convertLocoToUnicode/convertUnicodeToLoco): Loco's Polish letters
+>     on Latin-1 code points (198 Ń … 253 ż 254 ź) load as their letters (user strings, cString, messages via
+>     FromLocoBytes, currency strings, generated town names) and re-save byte for byte — before, a save's ż drew as
+>     ý, ź as t, ś as o; a typed ý/Ý is wide (own letter): 8-bit y/Y, itself via the text chunk; typed ø saves o as
+>     upstream (was 248 ś). charWidth measures as ref draws (Polish ż in wrapped text was 0 px).
+>     TestLatin1CodePointsRoundTrip, TestLocoRuneRoundTrip, TestLatin1CodePointsDraw. MediumBoldStringWidth (town-name
+>     generation, object bytes, feeds the prng loop) left byte-based on purpose.
 >     Joop to judge the look: Ə, the squashed Ř/Ğ in medium bold, ů's ring.
 > (b) DONE 2026-11-30: TestTextFitsEveryLanguage (pkg/ui textfit_test.go: 34 windows/tabs × 19 languages, the G1
 >     font's runs recorded; past the window / overlapping a run en-GB doesn't / clipped where en-GB isn't) and
@@ -61,8 +70,16 @@ verify it, commit, update this file (queue + one tick-log line), stop. Don't sta
 >     captions, Build Vehicle's message, vehicle list filters. en-GB never shrinks (asserted) and draws pixel-identical
 >     (glyph log and PNGs of all 34 windows compared). Also fixed: single-quoted YAML values (pl-PL, sv-SE, nl-NL) kept
 >     their quotes and {COLOUR …}. LEFT: fallback-script text (ru-RU, ko-KR: 13 overflows the test logs) can't step down
->     in the Loco fonts — with (c); windows the harness can't open (vehicle, map, construction, news, scenario select)
->     are unchecked; no window was widened.
+>     in the Loco fonts — with (c); no window was widened.
+>     DONE 2026-12-01: the harness opens vehicle (5 tabs, lines formatted as cmd/goloco does), map (overall,
+>     vehicles), construction (4 tabs, a test adapter: frame + tab + caption), news, scenario select — 52 windows.
+>     New overflows 28 → 0 (only ko-KR's 2 fallback runs remain, logged): construction Copy/Paste step down
+>     (az/ca/tr); vehicle Finances lines FitFont (ru, de); the income line wraps at width − 12 as upstream
+>     (drawStringLeftWrapped; en-GB changes there only, and overlaps the next line by upstream's own y += 12);
+>     scenario select's competing-companies line wraps at 170 as upstream (fr). Also: construction/station tabs'
+>     "Cost: " was hard-coded English → build_cost's label. en-GB glyph log of the 34 old windows identical.
+>     Not covered: the map's industry/routes/companies tabs (need objects), the vehicle Main status line and
+>     tiny Power/Brake labels (not drawn by goloco yet).
 > (c) N56 option 2, the phonetic tiny text. STEP 1 DONE 2026-11-30 (setting + Korean). Joop's correction the same
 >     day: "ONLY use it for the TINIEST font, the rest has a way to make normal size work" — so it applies to text in
 >     G1FontSmall only; medium, bold and large keep full characters from the Unifont fallback (taller lines, the
@@ -2964,3 +2981,6 @@ annotate the windows already ported, then put the real figure in docs/STATUS.md.
   line phonetic; ko-KR Options' overlong label stepped down to small and phonetic.
 - 2026-11-30 (LANGUAGES (d), Joop: Russian too big) — the Russian alphabet in the four Loco fonts from the fonts'
   own glyphs (g1cyrillic.go); ru-RU at Loco line heights, 11 → 0 overflows, en-GB identical.
+- 2026-12-01 (LANGUAGES loose ends, one agent) — labels measured as drawn (sim.TextWidth); Loco bytes ↔ runes
+  unambiguous (ż/ą from saves no longer draw as ý/Ý; typed ý saves y + chunk); harness 34 → 52 windows, 28 new
+  overflows fixed by font step-down / upstream wrapping; en-GB identical in the old windows.

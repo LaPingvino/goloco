@@ -4,6 +4,8 @@ import (
 	"math"
 	"strconv"
 	"strings"
+
+	"github.com/LaPingvino/goloco/pkg/i18n"
 )
 
 // TimePanel layout — Ui/Windows/TimePanel.cpp: a 140×27 window at the
@@ -162,13 +164,7 @@ func SetCurrency(prefix, suffix string, separator, factor uint8) {
 	Currency = CurrencyFormat{Prefix: locoString(prefix), Suffix: locoString(suffix), Separator: separator, Factor: factor}
 }
 
-func locoString(b string) string {
-	r := make([]rune, len(b))
-	for i := range len(b) {
-		r[i] = rune(b[i])
-	}
-	return string(r)
-}
+func locoString(b string) string { return i18n.LocoRunes(b) }
 
 // Currency48 is Formatting.cpp formatCurrency ({CURRENCY48} and {CURRENCY32}):
 // a '-' for negatives, the prefix symbol, value × 2^factor × 10^separator

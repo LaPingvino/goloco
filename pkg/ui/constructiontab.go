@@ -6,6 +6,7 @@ import (
 	"github.com/LaPingvino/goloco/pkg/i18n"
 	L "github.com/LaPingvino/goloco/pkg/uilayout"
 	"github.com/hajimehoshi/ebiten/v2"
+	"strings"
 )
 
 // TrackTraitFlags (World::Track::TrackTraitFlags).
@@ -344,7 +345,7 @@ func DrawConstructionTab(screen *ebiten.Image, f *ConstructionFrame, st Construc
 		DrawTextBold(screen, build, f.X+midX-bw/2, f.Y+y, text)
 	}
 	if st.Cost != 0 {
-		label, amount := "Cost: ", L.Currency48(st.Cost)
+		label, amount := buildCostLabel(), L.Currency48(st.Cost)
 		lw, _ := MeasureTextBold(label)
 		aw, _ := MeasureTextBold(amount)
 		x := f.X + midX - (lw+aw)/2
@@ -360,8 +361,9 @@ func DrawConstructionTab(screen *ebiten.Image, f *ConstructionFrame, st Construc
 		x, w int
 		s    string
 	}{{3, 33, i18n.Label(i18n.ConstructionCopy)}, {36, 37, i18n.Label(i18n.ConstructionPaste)}} {
-		tw, _ := MeasureTextBold(l.s)
-		DrawTextBold(screen, l.s, f.X+l.x+(l.w-1)/2-tw/2, f.Y+248+6, text)
+		fnt := FitFont(l.s, G1FontMediumBold, l.w-2) // a longer translation steps down a font (textfit.go)
+		tw := MeasureTextFont(l.s, fnt)
+		DrawTextFit(screen, l.s, G1FontMediumBold, f.X+l.x+(l.w-1)/2-tw/2, f.Y+248+6, l.w-2, text)
 	}
 }
 
@@ -428,4 +430,10 @@ func drawClipped(rt *gfx8.RenderTarget, x, y, w, h int, draw func(*gfx8.RenderTa
 // a bridge selected, and hovering or the ghost on a bridge (byte_1136076 & 1).
 func (st ConstructionTabState) bridgeBox() bool {
 	return st.BridgeImage >= 0 && (st.Hover || st.GhostBridge)
+}
+
+// buildCostLabel is build_cost's label: the string up to its {COLOUR BLACK}
+// ("Cost: "), in the current language.
+func buildCostLabel() string {
+	return stripCodes(strings.SplitN(i18n.Str(i18n.BuildCost), "{COLOUR BLACK}", 2)[0])
 }
